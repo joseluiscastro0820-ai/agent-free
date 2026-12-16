@@ -49,5 +49,11 @@ Vive dentro de este mismo repo — no es un proyecto aparte. Detalle técnico co
 - Click-to-WhatsApp: el webhook guarda `messages[].referral` con `recordAdReferral` (best effort, nunca lanza) usando el helper puro `src/lib/whatsapp/ad-referral.ts` (solo URLs https, textos truncados). Se muestra en `contact-sidebar.tsx` (tarjeta) y como evento en `thread-annotations.tsx`.
 - La vista previa de la lista traduce al renderizar los literales `[audio]`, `[image]`… con `src/lib/inbox/preview-label.ts` y el namespace i18n `Inbox.preview` (no se migran datos; el webhook sigue guardando `[tipo]`).
 
+## Bandeja: rendimiento (render y carga)
+- Filas memoizadas: `message-row.tsx` (`areMessageRowPropsEqual`), `ConversationItem` memo en `conversation-list.tsx`, `message-bubble.tsx` y `thread-annotations.tsx` con `React.memo`. `handleSelectConversation` es estable (usa `activeConvIdRef`).
+- Realtime: `src/lib/inbox/patch-conversation.ts` (`patchConversationById`) actualiza solo la conversación afectada y devuelve el mismo array si no hay cambios.
+- Carga de la lista en dos fases (primeras 50 filas y luego la lista completa con `.order("id")` como desempate); el deep-link `?c=` espera a que la lista esté completa.
+- Pendiente a propósito: paginación real por keyset, filtros en servidor y virtualización (solo hace falta con >1000 conversaciones).
+
 ## Estado y continuidad
 Consultar `docs/AI_WORKLOG.md`.
