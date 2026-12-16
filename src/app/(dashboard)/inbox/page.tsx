@@ -673,13 +673,13 @@ function InboxPageInner() {
         </div>
       )}
 
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex flex-1 overflow-hidden lg:gap-3 lg:p-3">
         {/* Left panel: Conversation list.
             Hidden on mobile when a conversation is selected so the
             thread can occupy the full width. Always visible on lg+. */}
         <div
           className={cn(
-            "flex h-full flex-1 lg:flex-none",
+            "flex h-full flex-1 lg:flex-none lg:overflow-hidden lg:rounded-xl lg:border lg:border-border",
             hasActiveConv ? "hidden lg:flex" : "flex",
           )}
         >
@@ -705,7 +705,7 @@ function InboxPageInner() {
             on the right. Issue #165. */}
         <div
           className={cn(
-            "flex h-full min-w-0 flex-1 lg:flex",
+            "flex h-full min-w-0 flex-1 lg:flex lg:overflow-hidden lg:rounded-xl lg:border lg:border-border",
             hasActiveConv ? "flex" : "hidden lg:flex",
           )}
         >
@@ -753,11 +753,12 @@ function InboxPageInner() {
         </Sheet>
 
         {contactPanelOpen && (
-          <div className="hidden lg:block">
+          <div className="hidden lg:block lg:overflow-hidden lg:rounded-xl lg:border lg:border-border">
             <ContactSidebar
               contact={activeContact}
               conversationId={activeConversation?.id}
               adReferral={activeConversation?.ad_referral ?? null}
+              className="lg:border-l-0"
             />
           </div>
         )}
