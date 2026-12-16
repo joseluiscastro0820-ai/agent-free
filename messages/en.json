@@ -2191,6 +2191,7 @@
     "fieldPhoto": "Product photo",
     "fieldPhotoDesc": "Shown in the catalog and in the link the AI agent sends over WhatsApp.",
     "addPhoto": "Add photo",
+    "changePhoto": "Change photo",
     "removePhoto": "Remove photo",
     "altProductPhoto": "Photo of {name}",
     "toastPhotoTooLarge": "Image is larger than 5 MB",

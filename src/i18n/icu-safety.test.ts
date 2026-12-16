@@ -43,7 +43,13 @@ function icuHostileKeys(): string[] {
         code = err.code;
       },
     });
-    t(key as never);
+    // Pass an (empty) values object on purpose. The production build of
+    // use-intl (what Node/Vitest resolve; the `development` condition is not
+    // active) has a hot path that returns a message verbatim, WITHOUT parsing
+    // it, when no values are given and it has no ICU escape sequences. A bare
+    // `t(key)` therefore never reports INVALID_MESSAGE for `{{1}}` and the
+    // probe finds nothing. Providing values forces the message to be parsed.
+    t(key as never, {} as never);
     // INVALID_MESSAGE only — the parser could not read the string at all,
     // so no call site can rescue it. Deliberately excludes FORMATTING_ERROR,
     // which a well-formed message raises merely because this probe passes no
