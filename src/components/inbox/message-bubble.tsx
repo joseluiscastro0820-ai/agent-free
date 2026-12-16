@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { cn } from "@/lib/utils";
 import type { Message, MessageReaction } from "@/types";
 import {
@@ -215,7 +216,7 @@ function MessageContent({
   }
 }
 
-export function MessageBubble({
+export const MessageBubble = memo(function MessageBubble({
   message,
   reply,
   reactions,
@@ -301,4 +302,4 @@ export function MessageBubble({
       )}
     </div>
   );
-}
+});

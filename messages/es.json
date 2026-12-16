@@ -262,6 +262,7 @@
       "company": "Empresa",
       "allCompanies": "Todas las empresas",
       "clearAll": "Borrar todo",
+      "loadingMore": "Cargando más conversaciones…",
       "noConversations": "No se encontraron conversaciones",
       "noMessagesYet": "Aún no hay mensajes",
       "unknown": "Desconocido"

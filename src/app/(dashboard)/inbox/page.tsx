@@ -17,6 +17,7 @@ import { ConversationList } from "@/components/inbox/conversation-list";
 import { MessageThread } from "@/components/inbox/message-thread";
 import { ContactSidebar } from "@/components/inbox/contact-sidebar";
 import { fallbackPreviewText } from "@/lib/inbox/preview-label";
+import { patchConversationById } from "@/lib/inbox/patch-conversation";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { WifiOff } from "lucide-react";
@@ -112,6 +113,14 @@ function InboxPageInner() {
   // elsewhere.
   const autoSelectedForDeepLinkRef = useRef<string | null>(null);
 
+  // Mirror of the open conversation's id, readable from stable callbacks
+  // (keeps handleSelectConversation's identity constant so memoized list
+  // rows don't all re-render on every selection).
+  const activeConvIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    activeConvIdRef.current = activeConversation?.id ?? null;
+  }, [activeConversation?.id]);
+
   // Tracks conversations whose hydrate fetch is currently in flight. The
   // conv-INSERT and the first-message-INSERT events both call into
   // hydrateConversation; the dedupe here keeps it at one refetch per
@@ -175,11 +184,9 @@ function InboxPageInner() {
           // last_message_text / unread_count to fresher values than
           // the row we just read). Only backfill `contact`, which the
           // realtime payloads never carry.
-          return prev.map((c) =>
-            c.id === fetched.id
-              ? { ...c, contact: c.contact ?? fetched.contact }
-              : c,
-          );
+          return existing.contact
+            ? prev
+            : patchConversationById(prev, fetched.id, { contact: fetched.contact });
         }
         return [fetched, ...prev];
       });
@@ -257,19 +264,12 @@ function InboxPageInner() {
         // always read false here.
         if (knownConvIdsRef.current.has(newMsg.conversation_id)) {
           setConversations((prev) =>
-            prev.map((c) =>
-              c.id === newMsg.conversation_id
-                ? {
-                    ...c,
-                    last_message_text: fallbackPreviewText(newMsg.content_text, newMsg.content_type),
-                    last_message_at: newMsg.created_at,
-                    unread_count:
-                      activeConversation?.id === newMsg.conversation_id
-                        ? 0
-                        : c.unread_count + 1,
-                  }
-                : c,
-            ),
+            patchConversationById(prev, newMsg.conversation_id, (c) => ({
+              last_message_text: fallbackPreviewText(newMsg.content_text, newMsg.content_type),
+              last_message_at: newMsg.created_at,
+              unread_count:
+                activeConversation?.id === newMsg.conversation_id ? 0 : c.unread_count + 1,
+            })),
           );
         } else {
           // First time we're seeing this conv: the conv-INSERT event
@@ -330,15 +330,10 @@ function InboxPageInner() {
           // UPDATE to round-trip. Non-active convs take the value as-is.
           const isActive = activeConversation?.id === conv.id;
           setConversations((prev) =>
-            prev.map((c) =>
-              c.id === conv.id
-                ? {
-                    ...c,
-                    ...conv,
-                    unread_count: isActive ? 0 : conv.unread_count,
-                  }
-                : c,
-            ),
+            patchConversationById(prev, conv.id, {
+              ...conv,
+              unread_count: isActive ? 0 : conv.unread_count,
+            }),
           );
         } else {
           // UPDATE arrived before the INSERT (or after a missed INSERT)
@@ -350,9 +345,13 @@ function InboxPageInner() {
 
         // Update active conversation if it changed
         if (activeConversation && conv.id === activeConversation.id) {
-          setActiveConversation((prev) =>
-            prev ? { ...prev, ...conv } : prev
-          );
+          setActiveConversation((prev) => {
+            if (!prev) return prev;
+            for (const k of Object.keys(conv) as (keyof Conversation)[]) {
+              if (!Object.is(prev[k], conv[k])) return { ...prev, ...conv };
+            }
+            return prev;
+          });
         }
       }
     },
@@ -432,9 +431,18 @@ function InboxPageInner() {
   }, []);
 
   const handleConversationsLoaded = useCallback(
-    (loaded: Conversation[]) => {
-      setConversations(loaded);
-      // Resolve a pending deep-link here rather than in an effect — this
+    (loaded: Conversation[], complete: boolean) => {
+      // Keep the open chat's badge at 0 when a refetch lands before the
+      // server-side unread reset round-trips (same rule as realtime UPDATE).
+      const activeId = activeConvIdRef.current;
+      setConversations(
+        activeId
+          ? loaded.map((c) =>
+              c.id === activeId && c.unread_count > 0 ? { ...c, unread_count: 0 } : c,
+            )
+          : loaded,
+      );
+      // Resolve a pending deep-link here rather than in an effect: this
       // is an event handler, so the setState calls below are allowed by
       // react-hooks/set-state-in-effect. Runs once per ?c=<id> URL value
       // via the ref, so realtime refreshes of the list can't snap the
@@ -444,37 +452,37 @@ function InboxPageInner() {
         autoSelectedForDeepLinkRef.current !== deepLinkConvId &&
         loaded.length > 0
       ) {
+        const match = loaded.find((c) => c.id === deepLinkConvId);
+        // Partial first page without the target: wait for the full list
+        // instead of consuming the one-shot deep-link.
+        if (!match && !complete) return;
         autoSelectedForDeepLinkRef.current = deepLinkConvId;
         // If the deep-linked conversation is already the active one
         // (e.g. because the user clicked it in the list and we
         // router.replace()'d the URL, which made the ConversationList
         // refetch and land us back here), do NOT re-apply it. Doing so
         // would setMessages([]) on a thread whose messages have
-        // already been loaded by MessageThread — and because
+        // already been loaded by MessageThread, and because
         // conversationId didn't change, MessageThread wouldn't
         // refetch. The thread would read "No messages yet" until a
         // full page reload rehydrated state from scratch.
-        if (activeConversation?.id === deepLinkConvId) return;
-        const match = loaded.find((c) => c.id === deepLinkConvId);
+        if (activeConvIdRef.current === deepLinkConvId) return;
         if (match) {
           setActiveConversation(match);
           setActiveContact(match.contact ?? null);
           setMessages(messagesCacheRef.current.get(match.id) ?? []);
+          activeConvIdRef.current = match.id;
           // Mirror the optimistic unread reset that handleSelectConversation
-          // does — the user just deep-linked into this conv, treat that the
+          // does: the user just deep-linked into this conv, treat that the
           // same as a click. Leaves activeConversation.unread_count alone so
           // the MessageThread reset effect still fires the server UPDATE.
           if (match.unread_count > 0) {
-            setConversations((prev) =>
-              prev.map((c) =>
-                c.id === match.id ? { ...c, unread_count: 0 } : c,
-              ),
-            );
+            setConversations((prev) => patchConversationById(prev, match.id, { unread_count: 0 }));
           }
         }
       }
     },
-    [deepLinkConvId, activeConversation?.id]
+    [deepLinkConvId],
   );
 
   const handleSelectConversation = useCallback(
@@ -483,8 +491,9 @@ function InboxPageInner() {
       // messages array, but the fetch effect in MessageThread only re-runs
       // when conversationId changes — so messages would stay empty until
       // the user navigated away and back. Bail out early instead.
-      if (activeConversation?.id === conv.id) return;
+      if (activeConvIdRef.current === conv.id) return;
       setActiveConversation(conv);
+      activeConvIdRef.current = conv.id;
       setActiveContact(conv.contact ?? null);
       // Paint the cached messages right away (empty for a first open).
       setMessages(messagesCacheRef.current.get(conv.id) ?? []);
@@ -497,13 +506,7 @@ function InboxPageInner() {
       // here means the user sees the badge disappear the instant they
       // click instead of waiting for the round-trip — and it persists
       // even if the realtime UPDATE is dropped.
-      setConversations((prev) =>
-        prev.map((c) =>
-          c.id === conv.id && c.unread_count > 0
-            ? { ...c, unread_count: 0 }
-            : c,
-        ),
-      );
+      setConversations((prev) => patchConversationById(prev, conv.id, { unread_count: 0 }));
       // Record the selection on the deep-link ref BEFORE we change the
       // URL. The router.replace below flips `deepLinkConvId`, which can
       // in turn cause ConversationList to refetch and eventually call
@@ -517,7 +520,7 @@ function InboxPageInner() {
       // replace() to avoid polluting browser history with every click.
       router.replace(`/inbox?c=${conv.id}`, { scroll: false });
     },
-    [activeConversation?.id, router]
+    [router]
   );
 
   // Jump to a specific message (from the list's message search). The
@@ -541,6 +544,7 @@ function InboxPageInner() {
   // instead of re-opening the thread the user just backed out of.
   const handleCloseConversation = useCallback(() => {
     setActiveConversation(null);
+    activeConvIdRef.current = null;
     setActiveContact(null);
     setMessages([]);
     // Clearing the ref lets the deep-link auto-selector fire again if
@@ -591,9 +595,7 @@ function InboxPageInner() {
 
   const handleStatusChange = useCallback(
     (conversationId: string, status: ConversationStatus) => {
-      setConversations((prev) =>
-        prev.map((c) => (c.id === conversationId ? { ...c, status } : c))
-      );
+      setConversations((prev) => patchConversationById(prev, conversationId, { status }));
       if (activeConversation?.id === conversationId) {
         setActiveConversation((prev) => (prev ? { ...prev, status } : prev));
       }
@@ -604,7 +606,7 @@ function InboxPageInner() {
   const handlePinChange = useCallback(
     (conversationId: string, pinnedAt: string | null) => {
       setConversations((prev) =>
-        prev.map((c) => (c.id === conversationId ? { ...c, pinned_at: pinnedAt } : c))
+        patchConversationById(prev, conversationId, { pinned_at: pinnedAt }),
       );
       if (activeConversation?.id === conversationId) {
         setActiveConversation((prev) => (prev ? { ...prev, pinned_at: pinnedAt } : prev));
@@ -616,11 +618,9 @@ function InboxPageInner() {
   const handleAssignChange = useCallback(
     (conversationId: string, assignedAgentId: string | null) => {
       setConversations((prev) =>
-        prev.map((c) =>
-          c.id === conversationId
-            ? { ...c, assigned_agent_id: assignedAgentId ?? undefined }
-            : c
-        )
+        patchConversationById(prev, conversationId, {
+          assigned_agent_id: assignedAgentId ?? undefined,
+        }),
       );
       if (activeConversation?.id === conversationId) {
         setActiveConversation((prev) =>

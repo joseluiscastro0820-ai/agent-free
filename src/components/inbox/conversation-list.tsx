@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { memo, useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import {
   isWaitingForReply,
@@ -43,7 +43,11 @@ interface ConversationListProps {
     query: string,
   ) => void;
   conversations: Conversation[];
-  onConversationsLoaded: (conversations: Conversation[]) => void;
+  /**
+   * `complete` is false for the quick first page and true once the full
+   * list (same query as before) has loaded.
+   */
+  onConversationsLoaded: (loaded: Conversation[], complete: boolean) => void;
   /**
    * Increment to force the fetch effect below to refire. The parent
    * bumps this on realtime reconnect / tab visibility → visible so the
@@ -62,6 +66,9 @@ const STATUS_COLORS: Record<ConversationStatus, string> = {
 
 
 type InboxFilter = ConversationStatus | "all" | "unread" | "waiting" | "expiring";
+
+// Rows fetched for the quick first paint before the full list arrives.
+const FIRST_PAGE_SIZE = 50;
 
 export function ConversationList({
   activeConversationId,
@@ -88,6 +95,15 @@ export function ConversationList({
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<InboxFilter>("all");
   const [loading, setLoading] = useState(true);
+  // True while the full list is still loading after the first page painted.
+  const [loadingRest, setLoadingRest] = useState(false);
+  // Re-renders the rows once a minute so the relative "time ago" stays fresh
+  // now that rows are memoized.
+  const [minuteTick, setMinuteTick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setMinuteTick((n) => n + 1), 60_000);
+    return () => clearInterval(id);
+  }, []);
   // Customer-waiting / 24 h-window data for the "Esperando" and "Por
   // vencer" filters (RPC get_conversation_activity, migration 058).
   const [activity, setActivity] = useState<Record<string, ConversationActivity>>({});
@@ -116,31 +132,59 @@ export function ConversationList({
     onConversationsLoadedRef.current = onConversationsLoaded;
   });
 
+  // Two-phase load: a small first page paints fast, then the full list
+  // (same query as before) replaces it. Filters/search/deep-link all work
+  // on the complete list, exactly as before. A resync (resyncToken > 0)
+  // skips the partial page so the list never shrinks under the user.
+  const isFirstLoadRef = useRef(true);
   useEffect(() => {
     const supabase = createClient();
     let cancelled = false;
+    let fullDone = false;
+    const firstLoad = isFirstLoadRef.current;
+    isFirstLoadRef.current = false;
 
-    (async () => {
-      const { data, error } = await supabase
+    const base = () =>
+      supabase
         .from("conversations")
         .select(CONVERSATION_SELECT)
-        .order("last_message_at", { ascending: false });
+        .order("last_message_at", { ascending: false })
+        .order("id", { ascending: false });
 
+    // Supabase errors have non-enumerable properties - log fields explicitly
+    const logError = (error: { message: string; details: string; hint: string; code: string }) =>
+      console.error("Failed to fetch conversations:", {
+        message: error.message,
+        details: error.details,
+        hint: error.hint,
+        code: error.code,
+      });
+
+    if (firstLoad) {
+      setLoadingRest(true);
+      (async () => {
+        const { data, error } = await base().limit(FIRST_PAGE_SIZE);
+        if (cancelled || fullDone) return;
+        if (error) {
+          logError(error);
+          return;
+        }
+        onConversationsLoadedRef.current(normalizeConversations(data ?? []), false);
+        setLoading(false);
+      })();
+    }
+
+    (async () => {
+      const { data, error } = await base();
       if (cancelled) return;
-
+      fullDone = true;
+      setLoadingRest(false);
       if (error) {
-        // Supabase errors have non-enumerable properties — log fields explicitly
-        console.error("Failed to fetch conversations:", {
-          message: error.message,
-          details: error.details,
-          hint: error.hint,
-          code: error.code,
-        });
+        logError(error);
         setLoading(false);
         return;
       }
-
-      onConversationsLoadedRef.current(normalizeConversations(data ?? []));
+      onConversationsLoadedRef.current(normalizeConversations(data ?? []), true);
       setLoading(false);
     })();
 
@@ -148,8 +192,7 @@ export function ConversationList({
       cancelled = true;
     };
     // `resyncToken` is included so the parent can force a refetch when
-    // the realtime channel reconnects or the tab regains focus — catches
-    // up on any events sent while the WS was disconnected or throttled.
+    // the realtime channel reconnects or the tab regains focus.
   }, [resyncToken]);
 
   // Re-read the activity whenever the list changes (a new message moves
@@ -271,6 +314,7 @@ export function ConversationList({
   }, []);
 
   const hasContactFilters = selectedTagIds.length > 0 || selectedCompany !== null;
+  const filtersActive = filter !== "all" || search.trim() !== "" || hasContactFilters;
 
   const handleSearchChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -536,12 +580,20 @@ export function ConversationList({
             <div className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
           </div>
         ) : filtered.length === 0 ? (
-          hitRows.length > 0 ? null : (
+          loadingRest && filtersActive ? (
+            <div className="flex items-center justify-center py-12">
+              <div className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+            </div>
+          ) : hitRows.length > 0 ? null : (
             <div className="px-4 py-12 text-center">
               <p className="text-sm text-muted-foreground">{t("noConversations")}</p>
             </div>
           )
         ) : (
+          <>
+          {loadingRest && filtersActive && (
+            <p className="px-4 pt-2 text-[11px] text-muted-foreground">{t("loadingMore")}</p>
+          )}
           <div className="flex flex-col gap-2 p-2">
             {filtered.map((conv) => (
               <ConversationItem
@@ -549,10 +601,11 @@ export function ConversationList({
                 conversation={conv}
                 isActive={conv.id === activeConversationId}
                 onSelect={handleSelect}
-                t={t}
+                tick={minuteTick}
               />
             ))}
           </div>
+          </>
         )}
         {!loading && (
           <MessageSearchResults
@@ -572,15 +625,17 @@ interface ConversationItemProps {
   conversation: Conversation;
   isActive: boolean;
   onSelect: (conversation: Conversation) => void;
-  t: ReturnType<typeof useTranslations>;
+  /** Bumped every minute only to refresh the relative time. */
+  tick: number;
 }
 
-function ConversationItem({
+const ConversationItem = memo(function ConversationItem({
   conversation,
   isActive,
   onSelect,
-  t,
+  tick,
 }: ConversationItemProps) {
+  const t = useTranslations("Inbox.conversationList");
   const contact = conversation.contact;
   const displayName = contact?.name || contact?.phone || t("unknown");
   const initials = displayName.charAt(0).toUpperCase();
@@ -591,12 +646,18 @@ function ConversationItem({
     onSelect(conversation);
   }, [onSelect, conversation]);
 
-  const timeAgo = conversation.last_message_at
-    ? formatDistanceToNow(new Date(conversation.last_message_at), {
-        addSuffix: false,
-        locale: dateLocale,
-      })
-    : "";
+  const timeAgo = useMemo(
+    () =>
+      conversation.last_message_at
+        ? formatDistanceToNow(new Date(conversation.last_message_at), {
+            addSuffix: false,
+            locale: dateLocale,
+          })
+        : "",
+    // tick intentionally busts the memo every minute
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [conversation.last_message_at, dateLocale, tick],
+  );
 
   return (
     <button
@@ -657,4 +718,4 @@ function ConversationItem({
       </div>
     </button>
   );
-}
+});

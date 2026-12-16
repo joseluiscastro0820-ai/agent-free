@@ -1,5 +1,6 @@
 "use client";
 
+import { memo } from "react";
 import { format } from "date-fns";
 import type { Locale } from "date-fns";
 import { useTranslations } from "next-intl";
@@ -14,7 +15,7 @@ function nameOf(profiles: Profile[], userId: string | null | undefined) {
 }
 
 /** Internal note card: amber, centered, clearly not a WhatsApp message. */
-export function ThreadNote({
+export const ThreadNote = memo(function ThreadNote({
   note,
   profiles,
   dateLocale,
@@ -40,10 +41,10 @@ export function ThreadNote({
       </p>
     </div>
   );
-}
+});
 
 /** One-line system event: stage change, assignment, AI pause/resume/handoff. */
-export function ThreadEvent({
+export const ThreadEvent = memo(function ThreadEvent({
   event,
   profiles,
   dateLocale,
@@ -139,4 +140,4 @@ export function ThreadEvent({
       </span>
     </div>
   );
-}
+});

@@ -60,8 +60,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { MessageBubble } from "./message-bubble";
-import { MessageActions } from "./message-actions";
+import { MessageRow } from "./message-row";
 import { MediaLightbox } from "./media-lightbox";
 import { collectMediaGallery } from "@/lib/media/gallery";
 import {
@@ -1133,6 +1132,18 @@ export function MessageThread({
     return map;
   }, [reactions]);
 
+  // Notes/events older than the oldest loaded message stay hidden until the
+  // earlier page of messages is loaded, so the thread never "starts" with an
+  // orphan annotation. Memoized: the thread re-renders on presence ticks,
+  // typing, search, etc.
+  const oldestLoadedAt = hasMore ? messages[0]?.created_at : null;
+  const timeline = useMemo(
+    () => buildTimeline(messages, notes, events, oldestLoadedAt),
+    [messages, notes, events, oldestLoadedAt],
+  );
+  const messageGroups = useMemo(() => groupMessagesByDate(timeline), [timeline]);
+  const replyContactLabel = contact?.name || contact?.phone || "Unknown";
+
   const contactDisplayName = contact?.name || contact?.phone || "Customer";
 
   // Author label for a quoted message: "You" when we sent the parent,
@@ -1163,7 +1174,7 @@ export function MessageThread({
   // function dependency-free w.r.t. the reaction list.
   const postReaction = useCallback(
     async (messageId: string, emoji: string) => {
-      if (!user?.id || !conversation) {
+      if (!user?.id || !conversationId) {
         console.warn("[reactions] missing user or conversation");
         return;
       }
@@ -1172,7 +1183,7 @@ export function MessageThread({
         return;
       }
 
-      const convId = conversation.id;
+      const convId = conversationId;
       const userId = user.id;
       let snapshot: MessageReaction[] = [];
 
@@ -1218,7 +1229,7 @@ export function MessageThread({
         setReactions(snapshot);
       }
     },
-    [conversation, user?.id],
+    [conversationId, user?.id],
   );
 
   const handleAssignChange = useCallback(
@@ -1262,16 +1273,6 @@ export function MessageThread({
   }
 
   const displayName = contact.name || contact.phone;
-  // Notes/events older than the oldest loaded message stay hidden until the
-  // earlier page of messages is loaded, so the thread never "starts" with an
-  // orphan annotation.
-  const timeline = buildTimeline(
-    messages,
-    notes,
-    events,
-    hasMore ? messages[0]?.created_at : null,
-  );
-  const messageGroups = groupMessagesByDate(timeline);
   const currentStatus = STATUS_OPTIONS.find(
     (s) => s.value === conversation.status
   );
@@ -1649,60 +1650,24 @@ export function MessageThread({
                       );
                     }
                     const msg = item.message;
-                    const parent = msg.reply_to_message_id
-                      ? messagesById.get(msg.reply_to_message_id)
-                      : null;
-                    const reply = parent
-                      ? {
-                          authorLabel:
-                            parent.sender_type === "agent" || parent.sender_type === "bot"
-                              ? t("me") 
-                              : contact?.name || contact?.phone || "Unknown",
-                          preview: buildReplyPreview(parent, tQuote),
-                        }
-                      : null;
-                    const msgReactions = reactionsByMessageId.get(msg.id);
-                    // Toggle is computed at the call site — `msgReactions`
-                    // and `user?.id` are already in scope, no extra hook.
-                    const handlePillToggle = (emoji: string) => {
-                      const own = msgReactions?.find(
-                        (r) =>
-                          r.actor_type === "agent" &&
-                          r.actor_id === user?.id,
-                      );
-                      const next = own?.emoji === emoji ? "" : emoji;
-                      void postReaction(msg.id, next);
-                    };
                     return (
-                      <div
+                      <MessageRow
                         key={msg.id}
-                        data-msg-id={msg.id}
-                        className={cn(
-                          "rounded-xl transition-shadow",
-                          searchOpen && focusId === msg.id
-                            ? "ring-2 ring-primary"
-                            : searchOpen && matchSet.has(msg.id)
-                              ? "ring-1 ring-primary/30"
-                              : "",
-                        )}
-                      >
-                      <MessageActions
                         message={msg}
-                        onReply={() => handleStartReply(msg)}
-                        onReact={(emoji) => {
-                          if (emoji) void postReaction(msg.id, emoji);
-                        }}
-                      >
-                        <MessageBubble
-                          message={msg}
-                          reply={reply}
-                          reactions={msgReactions}
-                          currentUserId={user?.id}
-                          onToggleReaction={handlePillToggle}
-                          onOpenMedia={handleMediaChange}
-                        />
-                      </MessageActions>
-                      </div>
+                        replyParent={
+                          msg.reply_to_message_id
+                            ? (messagesById.get(msg.reply_to_message_id) ?? null)
+                            : null
+                        }
+                        contactLabel={replyContactLabel}
+                        reactions={reactionsByMessageId.get(msg.id)}
+                        currentUserId={user?.id}
+                        isFocus={searchOpen && focusId === msg.id}
+                        isMatch={searchOpen && matchSet.has(msg.id)}
+                        onReply={handleStartReply}
+                        onReact={postReaction}
+                        onOpenMedia={handleMediaChange}
+                      />
                     );
                   })}
                 </div>
