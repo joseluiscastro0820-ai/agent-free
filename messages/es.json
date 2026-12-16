@@ -313,7 +313,9 @@
       "searchPrev": "Resultado anterior",
       "searchNext": "Resultado siguiente",
       "searchClose": "Cerrar búsqueda",
-      "searchLoadedOnly": "Solo se busca en los mensajes cargados. Carga mensajes anteriores para buscar más atrás."
+      "searchLoadedOnly": "Solo se busca en los mensajes cargados. Carga mensajes anteriores para buscar más atrás.",
+      "eventAdReferral": "Llegó desde el anuncio «{headline}»",
+      "eventAdReferralNoHeadline": "Llegó desde un anuncio"
     },
     "sessionTimer": {
       "expired": "Expirado",
@@ -438,7 +440,11 @@
       "returnListBody": "¿Qué producto deseas devolver?",
       "returnListButton": "Elegir producto",
       "returnSent": "Lista de devolución enviada",
-      "returnSendFailed": "No se pudo enviar la lista de devolución"
+      "returnSendFailed": "No se pudo enviar la lista de devolución",
+      "adOrigin": "Origen: anuncio",
+      "adOriginAd": "Anuncio de Facebook/Instagram",
+      "adOriginPost": "Publicación de Facebook/Instagram",
+      "adOriginOpen": "Ver anuncio"
     },
     "aiBanner": {
       "pausedTitle": "El asistente de IA está pausado aquí",
@@ -455,6 +461,17 @@
       "resumed": "IA reanudada.",
       "updateError": "No se pudo actualizar el asistente de IA.",
       "networkError": "No se pudo conectar con el servidor."
+    },
+    "preview": {
+      "photo": "Foto",
+      "video": "Video",
+      "document": "Documento",
+      "voiceMessage": "Nota de voz",
+      "sticker": "Sticker",
+      "location": "Ubicación",
+      "contact": "Contacto",
+      "interactive": "Respuesta de botón",
+      "unsupported": "Mensaje no compatible"
     }
   },
   "Contacts": {

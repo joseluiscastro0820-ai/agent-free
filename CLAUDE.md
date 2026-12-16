@@ -44,5 +44,10 @@ Vive dentro de este mismo repo — no es un proyecto aparte. Detalle técnico co
 - Toda notificación al cliente por WhatsApp sobre su pedido (confirmado, en proceso, despachado, pago aprobado/rechazado, devolución resuelta) es responsabilidad de quien escribe el cambio de estado — no existen triggers de base de datos que lo hagan solo (confirmado por código, ver `docs/SALES_FLOW.md`). Si agregas un lugar nuevo donde se pueda cambiar `deals.status`/`in_process_at`/`dispatched_at`, agrega también el aviso al cliente ahí mismo, reusando el patrón `fetch("/api/whatsapp/send", ...)` ya usado en `src/app/(dashboard)/actions/page.tsx` y `src/components/pipelines/deal-form.tsx`.
 - Cuenta de pruebas real de Agent Bot: "TecnoHogar Electrónica" (`account_id 79749f01-9f61-499b-938e-718d3780bef6`) — distinta de la demo de pastelería mencionada arriba.
 
+## Bandeja: origen de anuncio y vista previa traducida
+- Migración `supabase/migrations/064_conversation_ad_referral.sql` (columna `conversations.ad_referral jsonb` + tipo de evento `ad_referral` + índice único por `payload->>'message_id'`). **Aplicarla en Supabase antes de desplegar**; sin ella el webhook solo registra un log (`[referral] ...`) y sigue procesando el mensaje.
+- Click-to-WhatsApp: el webhook guarda `messages[].referral` con `recordAdReferral` (best effort, nunca lanza) usando el helper puro `src/lib/whatsapp/ad-referral.ts` (solo URLs https, textos truncados). Se muestra en `contact-sidebar.tsx` (tarjeta) y como evento en `thread-annotations.tsx`.
+- La vista previa de la lista traduce al renderizar los literales `[audio]`, `[image]`… con `src/lib/inbox/preview-label.ts` y el namespace i18n `Inbox.preview` (no se migran datos; el webhook sigue guardando `[tipo]`).
+
 ## Estado y continuidad
 Consultar `docs/AI_WORKLOG.md`.

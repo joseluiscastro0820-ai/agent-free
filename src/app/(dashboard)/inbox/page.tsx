@@ -16,6 +16,7 @@ import { mergeLatestMessages, prependOlderMessages } from "@/lib/inbox/merge-mes
 import { ConversationList } from "@/components/inbox/conversation-list";
 import { MessageThread } from "@/components/inbox/message-thread";
 import { ContactSidebar } from "@/components/inbox/contact-sidebar";
+import { fallbackPreviewText } from "@/lib/inbox/preview-label";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { WifiOff } from "lucide-react";
@@ -260,7 +261,7 @@ function InboxPageInner() {
               c.id === newMsg.conversation_id
                 ? {
                     ...c,
-                    last_message_text: newMsg.content_text ?? "",
+                    last_message_text: fallbackPreviewText(newMsg.content_text, newMsg.content_type),
                     last_message_at: newMsg.created_at,
                     unread_count:
                       activeConversation?.id === newMsg.conversation_id
@@ -745,6 +746,7 @@ function InboxPageInner() {
             <ContactSidebar
               contact={activeContact}
               conversationId={activeConversation?.id}
+              adReferral={activeConversation?.ad_referral ?? null}
               className="w-full border-l-0"
             />
           </SheetContent>
@@ -752,7 +754,11 @@ function InboxPageInner() {
 
         {contactPanelOpen && (
           <div className="hidden lg:block">
-            <ContactSidebar contact={activeContact} conversationId={activeConversation?.id} />
+            <ContactSidebar
+              contact={activeContact}
+              conversationId={activeConversation?.id}
+              adReferral={activeConversation?.ad_referral ?? null}
+            />
           </div>
         )}
       </div>

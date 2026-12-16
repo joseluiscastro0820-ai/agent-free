@@ -1,5 +1,6 @@
 import type { AccountRole } from "@/lib/auth/roles";
 import type { InteractiveMessagePayload } from "@/lib/whatsapp/interactive";
+import type { AdReferral } from "@/lib/whatsapp/ad-referral";
 
 export type {
   InteractiveMessagePayload,
@@ -307,6 +308,8 @@ export interface Conversation {
   assigned_agent_id?: string;
   last_message_text?: string;
   last_message_at?: string;
+  /** Click-to-WhatsApp: ultimo anuncio/post de origen (migracion 064). */
+  ad_referral?: AdReferral | null;
   unread_count: number;
   created_at: string;
   updated_at: string;

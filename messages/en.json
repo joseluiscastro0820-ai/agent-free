@@ -313,7 +313,9 @@
       "searchPrev": "Previous result",
       "searchNext": "Next result",
       "searchClose": "Close search",
-      "searchLoadedOnly": "Only loaded messages are searched. Load earlier messages to search further back."
+      "searchLoadedOnly": "Only loaded messages are searched. Load earlier messages to search further back.",
+      "eventAdReferral": "Came from the ad \"{headline}\"",
+      "eventAdReferralNoHeadline": "Came from an ad"
     },
     "sessionTimer": {
       "expired": "Expired",
@@ -438,7 +440,11 @@
       "returnListBody": "Which product would you like to return?",
       "returnListButton": "Choose product",
       "returnSent": "Return list sent",
-      "returnSendFailed": "Failed to send the return list"
+      "returnSendFailed": "Failed to send the return list",
+      "adOrigin": "Source: ad",
+      "adOriginAd": "Facebook/Instagram ad",
+      "adOriginPost": "Facebook/Instagram post",
+      "adOriginOpen": "View ad"
     },
     "aiBanner": {
       "pausedTitle": "AI assistant is paused here",
@@ -455,6 +461,17 @@
       "resumed": "AI resumed.",
       "updateError": "Couldn’t update the AI assistant.",
       "networkError": "Couldn’t reach the server."
+    },
+    "preview": {
+      "photo": "Photo",
+      "video": "Video",
+      "document": "Document",
+      "voiceMessage": "Voice message",
+      "sticker": "Sticker",
+      "location": "Location",
+      "contact": "Contact",
+      "interactive": "Button reply",
+      "unsupported": "Unsupported message"
     }
   },
   "Contacts": {

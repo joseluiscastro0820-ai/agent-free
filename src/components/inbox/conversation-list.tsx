@@ -21,6 +21,7 @@ import { isTypingTarget, neighborId, resolveShortcut } from "@/lib/inbox/shortcu
 import { MessageSearchResults } from "./message-search-results";
 import { formatDistanceToNow } from "date-fns";
 import { useTranslations } from "next-intl";
+import { previewLabel } from "@/lib/inbox/preview-label";
 import { useDateFnsLocale } from "@/i18n/date-locale";
 import { Input } from "@/components/ui/input";
 import {
@@ -71,6 +72,7 @@ export function ConversationList({
   resyncToken = 0,
 }: ConversationListProps) {
   const t = useTranslations("Inbox.conversationList");
+  const tPreview = useTranslations("Inbox.preview");
   const dateLocale = useDateFnsLocale();
   
   const FILTER_OPTIONS: { label: string; value: InboxFilter }[] = useMemo(() => [
@@ -249,13 +251,13 @@ export function ConversationList({
       result = result.filter((c) => {
         const name = c.contact?.name?.toLowerCase() ?? "";
         const phone = c.contact?.phone?.toLowerCase() ?? "";
-        const lastMsg = c.last_message_text?.toLowerCase() ?? "";
+        const lastMsg = previewLabel(c.last_message_text, (k) => tPreview(k)).toLowerCase();
         return name.includes(q) || phone.includes(q) || lastMsg.includes(q);
       });
     }
 
     return sortPinnedFirst(result);
-  }, [conversations, filter, search, selectedTagIds, selectedCompany, activity, activityNow]);
+  }, [conversations, filter, search, selectedTagIds, selectedCompany, activity, activityNow, tPreview]);
 
   const toggleTag = useCallback((id: string) => {
     setSelectedTagIds((prev) =>
@@ -583,6 +585,7 @@ function ConversationItem({
   const displayName = contact?.name || contact?.phone || t("unknown");
   const initials = displayName.charAt(0).toUpperCase();
   const dateLocale = useDateFnsLocale();
+  const tPreview = useTranslations("Inbox.preview");
 
   const handleClick = useCallback(() => {
     onSelect(conversation);
@@ -634,7 +637,7 @@ function ConversationItem({
         </div>
         <div className="mt-0.5 flex items-center justify-between gap-2">
           <p className="truncate text-xs text-muted-foreground">
-            {conversation.last_message_text || t("noMessagesYet")}
+            {previewLabel(conversation.last_message_text, (k) => tPreview(k)) || t("noMessagesYet")}
           </p>
           <div className="flex shrink-0 items-center gap-1.5">
             {conversation.unread_count > 0 && (

@@ -3,7 +3,7 @@
 import { format } from "date-fns";
 import type { Locale } from "date-fns";
 import { useTranslations } from "next-intl";
-import { Bot, GitBranch, PhoneMissed, StickyNote, UserCheck } from "lucide-react";
+import { Bot, GitBranch, Megaphone, PhoneMissed, StickyNote, UserCheck } from "lucide-react";
 import type { Profile } from "@/types";
 import { str } from "@/lib/inbox/timeline";
 import type { TimelineEvent, TimelineNote } from "@/lib/inbox/timeline";
@@ -107,11 +107,23 @@ export function ThreadEvent({
       Icon = PhoneMissed;
       text = p.notice_sent === true ? t("eventCall") : t("eventCallNoNotice");
       break;
+    case "ad_referral": {
+      Icon = Megaphone;
+      const headline = str(p.headline);
+      text = headline
+        ? t("eventAdReferral", { headline })
+        : t("eventAdReferralNoHeadline");
+      break;
+    }
     default:
       return null;
   }
 
-  const showActor = actor && event.type !== "assigned" && event.type !== "ai_handoff";
+  const showActor =
+    actor &&
+    event.type !== "assigned" &&
+    event.type !== "ai_handoff" &&
+    event.type !== "ad_referral";
 
   return (
     <div className="flex items-center justify-center">

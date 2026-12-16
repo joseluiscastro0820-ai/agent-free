@@ -25,6 +25,9 @@ import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { format } from "date-fns";
 import { useTranslations } from "next-intl";
+import { Megaphone } from "lucide-react";
+import { safeHttpsUrl } from "@/lib/whatsapp/ad-referral";
+import type { AdReferral } from "@/lib/whatsapp/ad-referral";
 import { useDateFnsLocale } from "@/i18n/date-locale";
 import { toast } from "sonner";
 
@@ -32,11 +35,13 @@ interface ContactSidebarProps {
   contact: Contact | null;
   /** Needed only to send the "¿qué deseas devolver?" interactive list. */
   conversationId?: string | null;
+  /** Click-to-WhatsApp: anuncio/post de origen de la conversacion (migracion 064). */
+  adReferral?: AdReferral | null;
   /** Extra classes, e.g. `w-full border-l-0` when shown inside the mobile drawer. */
   className?: string;
 }
 
-export function ContactSidebar({ contact, conversationId, className }: ContactSidebarProps) {
+export function ContactSidebar({ contact, conversationId, adReferral, className }: ContactSidebarProps) {
   const tSidebar = useTranslations("Inbox.sidebar");
   const tThread = useTranslations("Inbox.messageThread");
   const dateLocale = useDateFnsLocale();
@@ -211,6 +216,8 @@ export function ContactSidebar({ contact, conversationId, className }: ContactSi
 
   const displayName = contact.name || contact.phone;
   const initials = displayName.charAt(0).toUpperCase();
+  const adThumb = safeHttpsUrl(adReferral?.thumbnail_url ?? adReferral?.image_url ?? null);
+  const adLink = safeHttpsUrl(adReferral?.source_url ?? null);
 
   return (
     <div className={cn("flex h-full w-70 flex-col border-l border-border bg-card", className)}>
@@ -269,6 +276,57 @@ export function ContactSidebar({ contact, conversationId, className }: ContactSi
 
           {/* Divider */}
           <div className="my-4 border-t border-border" />
+
+          {/* Ad origin (Click-to-WhatsApp) */}
+          {adReferral && (
+            <>
+              <div>
+                <div className="flex items-center gap-2 px-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  <Megaphone className="h-3 w-3" />
+                  {tSidebar("adOrigin")}
+                </div>
+                <div className="mt-2 flex gap-2 rounded-md border border-border p-2">
+                  {adThumb && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={adThumb}
+                      alt=""
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                      className="h-12 w-12 shrink-0 rounded object-cover"
+                      onError={(e) => {
+                        e.currentTarget.style.display = "none";
+                      }}
+                    />
+                  )}
+                  <div className="min-w-0 text-xs">
+                    <p className="break-words font-medium text-foreground">
+                      {adReferral.headline ??
+                        tSidebar(adReferral.source_type === "post" ? "adOriginPost" : "adOriginAd")}
+                    </p>
+                    {adReferral.body && (
+                      <p className="line-clamp-3 break-words text-muted-foreground">
+                        {adReferral.body}
+                      </p>
+                    )}
+                    {adLink && (
+                      <a
+                        href={adLink}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-primary underline"
+                      >
+                        {tSidebar("adOriginOpen")}
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Divider */}
+              <div className="my-4 border-t border-border" />
+            </>
+          )}
 
           {/* Tags */}
           <div>

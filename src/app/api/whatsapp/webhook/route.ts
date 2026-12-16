@@ -17,6 +17,7 @@ import { normalizePhone } from '@/lib/whatsapp/phone-utils'
 import { findExistingContact, isUniqueViolation } from '@/lib/contacts/dedupe'
 import { reopenClosedConversation } from '@/lib/conversations/reopen'
 import { verifyMetaWebhookSignature } from '@/lib/whatsapp/webhook-signature'
+import { parseReferral, shouldStoreReferral } from '@/lib/whatsapp/ad-referral'
 import { runAutomationsForTrigger } from '@/lib/automations/engine'
 import { dispatchInboundToFlows } from '@/lib/flows/engine'
 import { dispatchInboundToAiReply } from '@/lib/ai/auto-reply'
@@ -82,6 +83,8 @@ interface WhatsAppMessage {
   button?: { text?: string; payload?: string }
   /** Present when the customer swipe-replies to one of our messages. */
   context?: { id: string }
+  /** Click-to-WhatsApp: viene en el primer mensaje desde un anuncio/post. Sin validar: pasar por parseReferral. */
+  referral?: unknown
 }
 
 interface WhatsAppWebhookEntry {
@@ -841,6 +844,12 @@ async function processMessage(
     return
   }
 
+  // Click-to-WhatsApp: guarda el anuncio de origen (best effort, nunca lanza).
+  // Va despues del upsert idempotente, asi que los reintentos de Meta no llegan aqui.
+  if (message.referral) {
+    await recordAdReferral(accountId, conversation, message.id, message.referral)
+  }
+
   // Customer tapped a row on a "¿qué deseas devolver?" list an agent sent
   // from the Inbox (ContactSidebar's "Solicitar devolución" button) — see
   // maybeHandleReturnRequest for the "return_item:" id convention. Awaited
@@ -1455,5 +1464,63 @@ async function handleCallsChange(value: {
       // Typically Meta refusing free-form text outside the 24 h window.
       console.error('[calls] notice not sent:', err instanceof Error ? err.message : err)
     }
+  }
+}
+
+/**
+ * Click-to-WhatsApp: guarda el anuncio/post de origen en la conversacion
+ * (conversations.ad_referral, migracion 064) y deja una linea en el hilo
+ * (conversation_events type 'ad_referral'). Solo guarda si no habia referral
+ * o si es de otro anuncio. Nunca lanza: un fallo aqui no debe bloquear el
+ * resto del procesamiento del mensaje.
+ */
+async function recordAdReferral(
+  accountId: string,
+  conversation: { id: string; ad_referral?: unknown },
+  messageId: string,
+  rawReferral: unknown,
+): Promise<void> {
+  try {
+    const referral = parseReferral(rawReferral)
+    if (!referral) return
+    if (!shouldStoreReferral(conversation.ad_referral, referral)) return
+
+    // UPDATE condicional: solo si sigue sin referral o es de otro anuncio (evita carreras).
+    let q = supabaseAdmin()
+      .from('conversations')
+      .update({ ad_referral: referral })
+      .eq('id', conversation.id)
+    const key = referral.source_id
+    // source_id va dentro de un filtro .or de PostgREST: solo se interpola si es seguro.
+    q =
+      key && /^[A-Za-z0-9_-]+$/.test(key)
+        ? q.or(
+            `ad_referral.is.null,ad_referral->>source_id.is.null,ad_referral->>source_id.neq.${key}`,
+          )
+        : q.is('ad_referral', null)
+    const { data: updated, error } = await q.select('id')
+    if (error) {
+      console.error('[referral] update failed:', error.message)
+      return
+    }
+    if (!updated || updated.length === 0) return
+
+    const { error: evErr } = await supabaseAdmin().from('conversation_events').insert({
+      account_id: accountId,
+      conversation_id: conversation.id,
+      type: 'ad_referral',
+      payload: {
+        message_id: messageId,
+        source_type: referral.source_type,
+        source_id: referral.source_id,
+        headline: referral.headline,
+        source_url: referral.source_url,
+      },
+    })
+    if (evErr && !isUniqueViolation(evErr)) {
+      console.error('[referral] event failed:', evErr.message)
+    }
+  } catch (err) {
+    console.error('[referral] unexpected:', err instanceof Error ? err.message : err)
   }
 }

@@ -297,7 +297,9 @@
       "searchPrev": "이전 결과",
       "searchNext": "다음 결과",
       "searchClose": "검색 닫기",
-      "searchLoadedOnly": "불러온 메시지에서만 검색합니다. 더 이전 메시지를 불러와 검색하세요."
+      "searchLoadedOnly": "불러온 메시지에서만 검색합니다. 더 이전 메시지를 불러와 검색하세요.",
+      "eventAdReferral": "광고 \"{headline}\"에서 유입",
+      "eventAdReferralNoHeadline": "광고에서 유입"
     },
     "sessionTimer": {
       "expired": "만료됨",
@@ -422,7 +424,11 @@
       "returnListBody": "어떤 제품을 반품하시겠어요?",
       "returnListButton": "제품 선택",
       "returnSent": "반품 목록을 전송했습니다",
-      "returnSendFailed": "반품 목록 전송에 실패했습니다"
+      "returnSendFailed": "반품 목록 전송에 실패했습니다",
+      "adOrigin": "유입 경로: 광고",
+      "adOriginAd": "Facebook/Instagram 광고",
+      "adOriginPost": "Facebook/Instagram 게시물",
+      "adOriginOpen": "광고 보기"
     },
     "aiBanner": {
       "pausedTitle": "이 대화에서 AI 어시스턴트가 일시 중지됨",
@@ -439,6 +445,17 @@
       "resumed": "AI가 재개되었습니다.",
       "updateError": "AI 어시스턴트를 업데이트하지 못했습니다.",
       "networkError": "서버에 연결할 수 없습니다."
+    },
+    "preview": {
+      "photo": "사진",
+      "video": "동영상",
+      "document": "문서",
+      "voiceMessage": "음성 메시지",
+      "sticker": "스티커",
+      "location": "위치",
+      "contact": "연락처",
+      "interactive": "버튼 응답",
+      "unsupported": "지원되지 않는 메시지"
     }
   },
   "Contacts": {
