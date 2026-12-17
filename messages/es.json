@@ -143,7 +143,9 @@
     "menuSignOut": "Cerrar sesión",
     "catalog": "Catálogo",
     "returns": "Devoluciones",
-    "actions": "Acciones"
+    "actions": "Acciones",
+    "board": "Tablero",
+    "orders": "Pedidos"
   },
   "Header": {
     "dashboard": "Panel",
@@ -162,7 +164,9 @@
     "defaultAvatar": "Avatar",
     "menuProfile": "Perfil",
     "menuSettings": "Configuración",
-    "menuSignOut": "Cerrar sesión"
+    "menuSignOut": "Cerrar sesión",
+    "board": "Tablero",
+    "orders": "Pedidos"
   },
   "ModeToggle": {
     "switchMode": "Cambiar a modo {mode}"
@@ -445,7 +449,27 @@
       "adOrigin": "Origen: anuncio",
       "adOriginAd": "Anuncio de Facebook/Instagram",
       "adOriginPost": "Publicación de Facebook/Instagram",
-      "adOriginOpen": "Ver anuncio"
+      "adOriginOpen": "Ver anuncio",
+      "scheduleTitle": "Agenda",
+      "scheduleEmpty": "Sin citas pendientes",
+      "scheduleButton": "Agendar",
+      "scheduleDialogTitle": "Agendar cita",
+      "scheduleDialogDesc": "Al guardar, la conversación pasa sola a Agendada.",
+      "scheduleDateLabel": "Fecha y hora",
+      "scheduleTitleLabel": "Título (opcional)",
+      "scheduleTitlePlaceholder": "Ej. Entrega del pedido",
+      "scheduleSave": "Guardar",
+      "scheduleSaving": "Guardando...",
+      "scheduleDismiss": "Cancelar",
+      "scheduleCancelAppt": "Cancelar cita",
+      "scheduleCancelled": "Cita cancelada",
+      "scheduleCreated": "Cita agendada",
+      "scheduleFailed": "No se pudo agendar la cita",
+      "scheduleCancelFailed": "No se pudo cancelar la cita",
+      "scheduleCalendarWarning": "La cita se guardó, pero no se pudo crear el evento en Google Calendar.",
+      "schedulePastError": "Elige una fecha y hora futuras.",
+      "scheduleDefaultTitle": "Cita",
+      "scheduleLoadFailed": "No se pudieron cargar las citas"
     },
     "aiBanner": {
       "pausedTitle": "El asistente de IA está pausado aquí",
@@ -2355,5 +2379,80 @@
       "noContact": "Sin contacto",
       "toastFailedLoad": "No se pudo cargar la agenda."
     }
+  },
+  "Board": {
+    "title": "Tablero de conversaciones",
+    "subtitle": "Las conversaciones se mueven solas según quién respondió último. No hace falta arrastrar nada.",
+    "columns": {
+      "waiting": "Sin contestar",
+      "answered": "Contestada",
+      "scheduled": "Agendada",
+      "needs_human": "Requiere humano",
+      "closed": "Cerrada"
+    },
+    "hints": {
+      "waiting": "El cliente escribió y espera respuesta",
+      "answered": "Ya se le respondió",
+      "scheduled": "Tiene una cita pendiente",
+      "needs_human": "La IA pasó el caso a una persona",
+      "closed": "Conversaciones cerradas"
+    },
+    "showClosed": "Ver cerradas",
+    "refresh": "Actualizar",
+    "loading": "Cargando el tablero...",
+    "errorTitle": "No se pudo cargar el tablero",
+    "retry": "Reintentar",
+    "detailsError": "No se pudieron cargar algunos nombres o mensajes.",
+    "noAccount": "Tu usuario no está vinculado a ninguna cuenta.",
+    "emptyColumn": "Sin conversaciones",
+    "unknownContact": "Sin nombre",
+    "noMessages": "Sin mensajes",
+    "unread": "{count} {count, plural, =1 {mensaje sin leer} other {mensajes sin leer}}",
+    "columnCount": "{count} {count, plural, =1 {conversación} other {conversaciones}}",
+    "handoffLabel": "Resumen de la IA",
+    "showingOf": "Mostrando {shown} de {total}"
+  },
+  "Orders": {
+    "title": "Pedidos",
+    "subtitle": "Pedidos de tus clientes. Cambia la etapa desde la lista; si la etapa lo requiere, el cliente recibe el aviso por WhatsApp.",
+    "columns": {
+      "code": "Código",
+      "customer": "Cliente",
+      "total": "Total",
+      "stage": "Etapa",
+      "status": "Estado",
+      "date": "Fecha"
+    },
+    "statuses": {
+      "open": "En curso",
+      "won": "Pagado",
+      "lost": "Cancelado"
+    },
+    "filters": {
+      "all": "Todos",
+      "open": "En curso",
+      "won": "Pagados",
+      "lost": "Cancelados"
+    },
+    "filterLabel": "Filtrar por estado",
+    "refresh": "Actualizar",
+    "newOrder": "Nuevo pedido",
+    "loading": "Cargando pedidos...",
+    "errorTitle": "No se pudieron cargar los pedidos",
+    "retry": "Reintentar",
+    "noAccount": "Tu usuario no está vinculado a ninguna cuenta.",
+    "noPipelineTitle": "Todavía no hay pedidos",
+    "noPipelineBody": "La lista de pedidos se crea sola cuando se registra el primer pedido desde WhatsApp.",
+    "emptyTitle": "No hay pedidos para mostrar",
+    "emptyBody": "Cuando un cliente confirme un pedido por WhatsApp aparecerá aquí.",
+    "emptyFiltered": "Ningún pedido coincide con el filtro elegido.",
+    "stageChangeFailed": "No se pudo cambiar la etapa del pedido",
+    "stageChanged": "Etapa actualizada",
+    "noContact": "Sin cliente",
+    "noCode": "Sin código",
+    "deliveryFee": "Envío: {amount}",
+    "stageSelectLabel": "Cambiar la etapa del pedido {code}",
+    "open": "Ver / editar",
+    "limitNote": "Se muestran los {count} pedidos más recientes."
   }
 }

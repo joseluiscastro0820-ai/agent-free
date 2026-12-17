@@ -893,3 +893,60 @@ export interface QuickReply {
   created_at: string;
   updated_at: string;
 }
+
+// ============================================================
+// Tablero automático de conversaciones (migration 067)
+// ============================================================
+
+/**
+ * Estado derivado de una conversación en el tablero (vista SQL
+ * `conversation_board`; reglas en src/lib/board/board-state.ts).
+ *  - waiting      Sin contestar   (último mensaje del cliente)
+ *  - answered     Contestada      (último mensaje del bot o de un agente)
+ *  - scheduled    Agendada        (cita futura no cancelada)
+ *  - needs_human  Requiere humano (traspaso de IA / IA apagada sin respuesta humana)
+ *  - closed       Cerrada         (conversations.status = 'closed'; oculta por defecto)
+ */
+export type BoardState =
+  | 'waiting'
+  | 'answered'
+  | 'scheduled'
+  | 'needs_human'
+  | 'closed';
+
+export type AppointmentSource = 'manual' | 'ai' | 'order';
+export type AppointmentStatus = 'scheduled' | 'done' | 'cancelled';
+
+/** Fila de `conversation_appointments`. */
+export interface ConversationAppointment {
+  id: string;
+  account_id: string;
+  conversation_id: string;
+  contact_id: string | null;
+  title: string | null;
+  starts_at: string;
+  ends_at: string | null;
+  source: AppointmentSource;
+  google_event_id: string | null;
+  status: AppointmentStatus;
+  created_by: string | null;
+  created_at: string;
+}
+
+/** Fila de la vista `conversation_board`. */
+export interface BoardRow {
+  conversation_id: string;
+  account_id: string;
+  contact_id: string;
+  /** conversations.status */
+  status: ConversationStatus;
+  board_state: BoardState;
+  last_message_at: string | null;
+  last_message_sender_type: SenderType | null;
+  last_inbound_at: string | null;
+  last_agent_at: string | null;
+  next_appointment_at: string | null;
+  ai_handoff_summary: string | null;
+  assigned_to: string | null;
+  unread_count: number;
+}

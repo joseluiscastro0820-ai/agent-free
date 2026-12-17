@@ -17,6 +17,7 @@ import { normalizePhone } from '@/lib/whatsapp/phone-utils'
 import { findExistingContact, isUniqueViolation } from '@/lib/contacts/dedupe'
 import { reopenClosedConversation } from '@/lib/conversations/reopen'
 import { verifyMetaWebhookSignature } from '@/lib/whatsapp/webhook-signature'
+import { recordWebhookEvent, finishWebhookEvent } from '@/lib/whatsapp/webhook-inbox'
 import { parseReferral, shouldStoreReferral } from '@/lib/whatsapp/ad-referral'
 import { runAutomationsForTrigger } from '@/lib/automations/engine'
 import { dispatchInboundToFlows } from '@/lib/flows/engine'
@@ -230,11 +231,21 @@ export async function POST(request: Request) {
   // (see issue #301). `after()` hands the callback to the runtime, which
   // keeps the function alive until it resolves (within the route's
   // maxDuration).
+  //
+  // Recoverable record (migration 066): the raw payload is stored
+  // first, inside after() so the 200 above is not delayed, and marked
+  // 'done' / 'failed' at the end. Meta does not retry once it got the
+  // 200, so a 'failed' row is the only trace a lost event leaves
+  // (replay by hand: docs/WEBHOOK_INBOX.md). If the insert fails the
+  // event is processed exactly as before.
   after(async () => {
+    const inboxId = await recordWebhookEvent(supabaseAdmin(), body)
     try {
       await processWebhook(body)
+      await finishWebhookEvent(supabaseAdmin(), inboxId)
     } catch (error) {
       console.error('Error processing webhook:', error)
+      await finishWebhookEvent(supabaseAdmin(), inboxId, error)
     }
   })
 

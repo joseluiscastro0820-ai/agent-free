@@ -34,6 +34,10 @@
 // itself (account_id + contact_id) since these run on the
 // service-role client (RLS does not apply), exactly like
 // update_contact_field already does for custom fields.
+// cancel_order is the ONLY tool that writes deals.status (to 'lost'),
+// and only for an open, unshipped order with no pending/approved
+// payment_proofs row; the AI never writes 'won' (marks paid). Payment
+// and return tools refuse a cancelled ('lost') order.
 //
 // check_product (added 2026-11-19, same conversation) is the
 // "Inventario" half of the same request: a read-only lookup against
@@ -95,6 +99,32 @@ export interface ToolContext {
 // legitimate reason a customer would need to state their own bank
 // account over chat, so that stays human-entered-only from Contacts.
 const BUILTIN_CONTACT_FIELDS = new Set(['name', 'email', 'company', 'address'])
+
+// payment_proofs.status values (migration 052) that stop the AI from
+// cancelling an order: a claim awaiting human review, or one already
+// approved. 'rejected' does not block — that customer never paid.
+const PAYMENT_PROOF_BLOCKS_CANCEL = ['pending', 'approved'] as const
+
+const MAX_PRODUCT_QUERY_LENGTH = 80
+
+/**
+ * Makes customer-typed text safe to embed in a PostgREST `.or()` filter
+ * string with `ilike`. In that mini-language `,` separates conditions,
+ * `(` `)` group them and `.` separates column/operator/value, while in
+ * the LIKE pattern `%` `_` `*` are wildcards and `\` escapes — so any of
+ * them (plus quotes) could break out of the intended filter or widen
+ * the match. Each is replaced by a space (not deleted, so "a,b" does
+ * not fuse into "ab") and whitespace is collapsed. Returns '' when
+ * nothing searchable is left.
+ */
+export function sanitizeProductSearch(raw: string): string {
+  return raw
+    .replace(/[%,()._*\\"'`;:]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, MAX_PRODUCT_QUERY_LENGTH)
+    .trim()
+}
 
 /**
  * Builds this account's tool catalog, with enums filled from its real
@@ -416,6 +446,23 @@ const handlers: Record<string, ToolHandler> = {
     if (deal.dispatched_at) return 'cannot cancel — this order has already shipped'
     if (deal.status !== 'open') return `cannot cancel — this order is already "${deal.status}"`
 
+    // Money guard: the AI may cancel an order, but never one the
+    // customer already paid for or has a payment claim in flight for —
+    // that is a refund/dispute decision for a human. 'approved' flips
+    // the deal to 'won' (already refused above) but is checked anyway
+    // as defense in depth; 'pending' is the case that actually matters.
+    const { data: activeProof, error: proofError } = await db
+      .from('payment_proofs')
+      .select('id')
+      .eq('deal_id', deal.id)
+      .in('status', [...PAYMENT_PROOF_BLOCKS_CANCEL])
+      .limit(1)
+      .maybeSingle()
+    if (proofError) return 'cancel_order failed — tell the customer a human will follow up'
+    if (activeProof) {
+      return `cannot cancel — order ${code} has a payment receipt that is pending review or already approved; a human will resolve it. Tell the customer a human will follow up`
+    }
+
     const { error } = await db
       .from('deals')
       .update({
@@ -452,7 +499,7 @@ const handlers: Record<string, ToolHandler> = {
 
     const { data: item } = await db
       .from('deal_items')
-      .select('id, deal_id, product_id, product_name, quantity, deals!inner(account_id, contact_id)')
+      .select('id, deal_id, product_id, product_name, quantity, deals!inner(account_id, contact_id, status)')
       .eq('id', itemId)
       .maybeSingle()
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -460,6 +507,7 @@ const handlers: Record<string, ToolHandler> = {
     if (!item || !deal || deal.account_id !== ctx.accountId || deal.contact_id !== ctx.contactId) {
       return "that item does not belong to this contact's orders"
     }
+    if (deal.status === 'lost') return 'cannot file a return — this order was cancelled'
 
     const { error } = await createPendingReturn(db, {
       accountId: ctx.accountId,
@@ -486,16 +534,27 @@ const handlers: Record<string, ToolHandler> = {
 
     // Read-only and scoped to THIS account's own Catálogo — a stranger
     // can never use this to see another business's products or prices.
-    // The wildcard escape below keeps a customer-typed % or , from
-    // turning into an unintended ilike/or pattern.
-    const escaped = query.replace(/[%,]/g, '')
-    const { data: products } = await db
+    // sanitizeProductSearch keeps customer-typed PostgREST/LIKE syntax
+    // (% , ( ) . * _ \ quotes) from turning into an unintended filter.
+    const escaped = sanitizeProductSearch(query)
+    if (!escaped) return 'check_product needs a query with letters or numbers'
+    const { data: products, error } = await db
       .from('products')
       .select('id, name, category, price, currency, stock_quantity, track_stock, low_stock_threshold')
       .eq('account_id', ctx.accountId)
       .eq('is_active', true)
       .or(`name.ilike.%${escaped}%,category.ilike.%${escaped}%`)
       .limit(5)
+    if (error) {
+      // A failed lookup is NOT "no products": telling the customer the
+      // item does not exist would be a false statement about stock.
+      console.error('[check_product] query failed', {
+        accountId: ctx.accountId,
+        query: escaped,
+        error,
+      })
+      return 'check_product failed — could not check the catalog right now; do not say the product is unavailable, tell the customer a human will confirm it shortly'
+    }
     if (!products || products.length === 0) return `no active products match "${query}"`
 
     return products
@@ -577,12 +636,13 @@ const handlers: Record<string, ToolHandler> = {
 
     const { data: deal } = await db
       .from('deals')
-      .select('value, currency, delivery_fee')
+      .select('value, currency, delivery_fee, status')
       .eq('order_code', code)
       .eq('account_id', ctx.accountId)
       .eq('contact_id', ctx.contactId)
       .maybeSingle()
     if (!deal) return `no order found with code ${code} for this contact`
+    if (deal.status === 'lost') return `order ${code} was cancelled — do not send payment instructions for it`
 
     const { data: account } = await db
       .from('accounts')
@@ -613,6 +673,7 @@ const handlers: Record<string, ToolHandler> = {
       .maybeSingle()
     if (!deal) return `no order found with code ${code} for this contact`
     if (deal.status === 'won') return `order ${code} is already confirmed paid`
+    if (deal.status === 'lost') return `order ${code} was cancelled — a payment claim cannot be filed for it`
 
     const { data: existingPending } = await db
       .from('payment_proofs')

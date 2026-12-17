@@ -129,7 +129,9 @@
     "menuSignOut": "로그아웃",
     "catalog": "카탈로그",
     "returns": "반품",
-    "actions": "작업"
+    "actions": "작업",
+    "board": "보드",
+    "orders": "주문"
   },
   "Header": {
     "dashboard": "대시보드",
@@ -148,7 +150,9 @@
     "defaultAvatar": "아바타",
     "menuProfile": "프로필",
     "menuSettings": "설정",
-    "menuSignOut": "로그아웃"
+    "menuSignOut": "로그아웃",
+    "board": "보드",
+    "orders": "주문"
   },
   "ModeToggle": {
     "switchMode": "{mode} 모드로 전환"
@@ -431,7 +435,27 @@
       "adOrigin": "유입 경로: 광고",
       "adOriginAd": "Facebook/Instagram 광고",
       "adOriginPost": "Facebook/Instagram 게시물",
-      "adOriginOpen": "광고 보기"
+      "adOriginOpen": "광고 보기",
+      "scheduleTitle": "일정",
+      "scheduleEmpty": "예정된 약속이 없습니다",
+      "scheduleButton": "일정 잡기",
+      "scheduleDialogTitle": "약속 잡기",
+      "scheduleDialogDesc": "저장하면 대화가 자동으로 '예약됨'으로 이동합니다.",
+      "scheduleDateLabel": "날짜 및 시간",
+      "scheduleTitleLabel": "제목 (선택)",
+      "scheduleTitlePlaceholder": "예: 주문 배송",
+      "scheduleSave": "저장",
+      "scheduleSaving": "저장 중...",
+      "scheduleDismiss": "취소",
+      "scheduleCancelAppt": "약속 취소",
+      "scheduleCancelled": "약속이 취소되었습니다",
+      "scheduleCreated": "약속이 등록되었습니다",
+      "scheduleFailed": "약속을 등록하지 못했습니다",
+      "scheduleCancelFailed": "약속을 취소하지 못했습니다",
+      "scheduleCalendarWarning": "약속은 저장되었지만 Google 캘린더 일정은 만들지 못했습니다.",
+      "schedulePastError": "미래의 날짜와 시간을 선택하세요.",
+      "scheduleDefaultTitle": "약속",
+      "scheduleLoadFailed": "약속을 불러오지 못했습니다"
     },
     "aiBanner": {
       "pausedTitle": "이 대화에서 AI 어시스턴트가 일시 중지됨",
@@ -2355,5 +2379,80 @@
       "noContact": "연락처 없음",
       "toastFailedLoad": "일정을 불러오지 못했습니다."
     }
+  },
+  "Board": {
+    "title": "대화 보드",
+    "subtitle": "마지막으로 누가 답했는지에 따라 대화가 자동으로 이동합니다. 끌어서 옮길 필요가 없습니다.",
+    "columns": {
+      "waiting": "답변 대기",
+      "answered": "답변 완료",
+      "scheduled": "예약됨",
+      "needs_human": "담당자 필요",
+      "closed": "종료됨"
+    },
+    "hints": {
+      "waiting": "고객이 메시지를 보내고 답변을 기다리고 있습니다",
+      "answered": "이미 답변했습니다",
+      "scheduled": "예정된 약속이 있습니다",
+      "needs_human": "AI가 담당자에게 이 건을 넘겼습니다",
+      "closed": "종료된 대화"
+    },
+    "showClosed": "종료된 대화 보기",
+    "refresh": "새로고침",
+    "loading": "보드를 불러오는 중...",
+    "errorTitle": "보드를 불러오지 못했습니다",
+    "retry": "다시 시도",
+    "detailsError": "일부 이름 또는 메시지를 불러오지 못했습니다.",
+    "noAccount": "사용자가 어떤 계정에도 연결되어 있지 않습니다.",
+    "emptyColumn": "대화 없음",
+    "unknownContact": "이름 없음",
+    "noMessages": "메시지 없음",
+    "unread": "읽지 않은 메시지 {count}개",
+    "columnCount": "대화 {count}개",
+    "handoffLabel": "AI 요약",
+    "showingOf": "{total}개 중 {shown}개 표시"
+  },
+  "Orders": {
+    "title": "주문",
+    "subtitle": "고객의 주문입니다. 목록에서 단계를 변경하세요. 단계에 따라 고객에게 WhatsApp으로 안내가 전송됩니다.",
+    "columns": {
+      "code": "코드",
+      "customer": "고객",
+      "total": "합계",
+      "stage": "단계",
+      "status": "상태",
+      "date": "날짜"
+    },
+    "statuses": {
+      "open": "진행 중",
+      "won": "결제 완료",
+      "lost": "취소됨"
+    },
+    "filters": {
+      "all": "전체",
+      "open": "진행 중",
+      "won": "결제 완료",
+      "lost": "취소됨"
+    },
+    "filterLabel": "상태별 필터",
+    "refresh": "새로고침",
+    "newOrder": "새 주문",
+    "loading": "주문을 불러오는 중...",
+    "errorTitle": "주문을 불러오지 못했습니다",
+    "retry": "다시 시도",
+    "noAccount": "사용자가 어떤 계정에도 연결되어 있지 않습니다.",
+    "noPipelineTitle": "아직 주문이 없습니다",
+    "noPipelineBody": "WhatsApp에서 첫 주문이 등록되면 주문 목록이 자동으로 만들어집니다.",
+    "emptyTitle": "표시할 주문이 없습니다",
+    "emptyBody": "고객이 WhatsApp에서 주문을 확정하면 여기에 표시됩니다.",
+    "emptyFiltered": "선택한 필터와 일치하는 주문이 없습니다.",
+    "stageChangeFailed": "주문 단계를 변경하지 못했습니다",
+    "stageChanged": "단계가 업데이트되었습니다",
+    "noContact": "고객 없음",
+    "noCode": "코드 없음",
+    "deliveryFee": "배송비: {amount}",
+    "stageSelectLabel": "주문 {code}의 단계 변경",
+    "open": "보기 / 편집",
+    "limitNote": "가장 최근 주문 {count}건을 표시합니다."
   }
 }

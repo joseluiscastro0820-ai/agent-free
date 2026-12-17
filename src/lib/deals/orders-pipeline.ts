@@ -37,6 +37,23 @@ const STANDARD_STAGES = [
 ] as const
 
 /**
+ * Pure lookup shared by `ensureOrdersStage` (server) and the /orders page
+ * (client, read-only): the first pipeline that has a stage literally named
+ * "Nuevo pedido" (case-insensitive, trimmed). Returns null if none exists.
+ * Input rows are `pipelines` with their nested `pipeline_stages`.
+ */
+export function findOrdersPipeline(
+  pipelines: ReadonlyArray<{ id?: unknown; pipeline_stages?: unknown }>,
+): OrdersStageRef | null {
+  for (const p of pipelines) {
+    const stages = (p.pipeline_stages as { id: string; name: string }[] | undefined) ?? []
+    const match = stages.find((s) => s.name.trim().toLowerCase() === 'nuevo pedido')
+    if (match) return { pipelineId: p.id as string, newOrderStageId: match.id }
+  }
+  return null
+}
+
+/**
  * Returns the pipeline + "Nuevo pedido" stage new AI orders should
  * land in for this account, creating a "Pedidos" pipeline with the
  * standard 6 stages the first time it's needed. Idempotent: a second
@@ -52,11 +69,8 @@ export async function ensureOrdersStage(
     .select('id, pipeline_stages(id, name, position)')
     .eq('account_id', accountId)
 
-  for (const p of pipelines ?? []) {
-    const stages = (p as { pipeline_stages?: { id: string; name: string }[] }).pipeline_stages ?? []
-    const match = stages.find((s) => s.name.trim().toLowerCase() === 'nuevo pedido')
-    if (match) return { pipelineId: p.id as string, newOrderStageId: match.id }
-  }
+  const existing = findOrdersPipeline(pipelines ?? [])
+  if (existing) return { pipelineId: existing.pipelineId, newOrderStageId: existing.newOrderStageId }
 
   const { data: newPipeline, error: pipelineError } = await db
     .from('pipelines')

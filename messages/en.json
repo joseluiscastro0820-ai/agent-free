@@ -143,7 +143,9 @@
     "menuSignOut": "Sign out",
     "catalog": "Catalog",
     "returns": "Returns",
-    "actions": "Actions"
+    "actions": "Actions",
+    "board": "Board",
+    "orders": "Orders"
   },
   "Header": {
     "dashboard": "Dashboard",
@@ -162,7 +164,9 @@
     "defaultAvatar": "Avatar",
     "menuProfile": "Profile",
     "menuSettings": "Settings",
-    "menuSignOut": "Sign out"
+    "menuSignOut": "Sign out",
+    "board": "Board",
+    "orders": "Orders"
   },
   "ModeToggle": {
     "switchMode": "Switch to {mode} mode"
@@ -445,7 +449,27 @@
       "adOrigin": "Source: ad",
       "adOriginAd": "Facebook/Instagram ad",
       "adOriginPost": "Facebook/Instagram post",
-      "adOriginOpen": "View ad"
+      "adOriginOpen": "View ad",
+      "scheduleTitle": "Schedule",
+      "scheduleEmpty": "No upcoming appointments",
+      "scheduleButton": "Schedule",
+      "scheduleDialogTitle": "Schedule appointment",
+      "scheduleDialogDesc": "When you save, the conversation moves to Scheduled on its own.",
+      "scheduleDateLabel": "Date and time",
+      "scheduleTitleLabel": "Title (optional)",
+      "scheduleTitlePlaceholder": "E.g. Order delivery",
+      "scheduleSave": "Save",
+      "scheduleSaving": "Saving...",
+      "scheduleDismiss": "Cancel",
+      "scheduleCancelAppt": "Cancel appointment",
+      "scheduleCancelled": "Appointment cancelled",
+      "scheduleCreated": "Appointment scheduled",
+      "scheduleFailed": "Could not schedule the appointment",
+      "scheduleCancelFailed": "Could not cancel the appointment",
+      "scheduleCalendarWarning": "The appointment was saved, but the Google Calendar event could not be created.",
+      "schedulePastError": "Pick a future date and time.",
+      "scheduleDefaultTitle": "Appointment",
+      "scheduleLoadFailed": "Could not load the appointments"
     },
     "aiBanner": {
       "pausedTitle": "AI assistant is paused here",
@@ -2355,5 +2379,80 @@
       "noContact": "No contact",
       "toastFailedLoad": "Couldn't load the calendar."
     }
+  },
+  "Board": {
+    "title": "Conversation board",
+    "subtitle": "Conversations move on their own based on who replied last. No dragging needed.",
+    "columns": {
+      "waiting": "Unanswered",
+      "answered": "Answered",
+      "scheduled": "Scheduled",
+      "needs_human": "Needs a human",
+      "closed": "Closed"
+    },
+    "hints": {
+      "waiting": "The customer wrote and is waiting for a reply",
+      "answered": "Already replied to",
+      "scheduled": "Has an upcoming appointment",
+      "needs_human": "The AI handed the case to a person",
+      "closed": "Closed conversations"
+    },
+    "showClosed": "Show closed",
+    "refresh": "Refresh",
+    "loading": "Loading the board...",
+    "errorTitle": "Could not load the board",
+    "retry": "Retry",
+    "detailsError": "Some names or messages could not be loaded.",
+    "noAccount": "Your user is not linked to any account.",
+    "emptyColumn": "No conversations",
+    "unknownContact": "No name",
+    "noMessages": "No messages",
+    "unread": "{count} unread {count, plural, =1 {message} other {messages}}",
+    "columnCount": "{count} {count, plural, =1 {conversation} other {conversations}}",
+    "handoffLabel": "AI summary",
+    "showingOf": "Showing {shown} of {total}"
+  },
+  "Orders": {
+    "title": "Orders",
+    "subtitle": "Your customers' orders. Change the stage from the list; if the stage requires it, the customer is notified on WhatsApp.",
+    "columns": {
+      "code": "Code",
+      "customer": "Customer",
+      "total": "Total",
+      "stage": "Stage",
+      "status": "Status",
+      "date": "Date"
+    },
+    "statuses": {
+      "open": "In progress",
+      "won": "Paid",
+      "lost": "Cancelled"
+    },
+    "filters": {
+      "all": "All",
+      "open": "In progress",
+      "won": "Paid",
+      "lost": "Cancelled"
+    },
+    "filterLabel": "Filter by status",
+    "refresh": "Refresh",
+    "newOrder": "New order",
+    "loading": "Loading orders...",
+    "errorTitle": "Could not load the orders",
+    "retry": "Retry",
+    "noAccount": "Your user is not linked to any account.",
+    "noPipelineTitle": "No orders yet",
+    "noPipelineBody": "The orders list is created automatically when the first order is registered from WhatsApp.",
+    "emptyTitle": "No orders to show",
+    "emptyBody": "When a customer confirms an order on WhatsApp it will appear here.",
+    "emptyFiltered": "No order matches the selected filter.",
+    "stageChangeFailed": "Could not change the order stage",
+    "stageChanged": "Stage updated",
+    "noContact": "No customer",
+    "noCode": "No code",
+    "deliveryFee": "Delivery: {amount}",
+    "stageSelectLabel": "Change the stage of order {code}",
+    "open": "View / edit",
+    "limitNote": "Showing the {count} most recent orders."
   }
 }

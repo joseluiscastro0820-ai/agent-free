@@ -30,10 +30,11 @@ import { safeHttpsUrl } from "@/lib/whatsapp/ad-referral";
 import type { AdReferral } from "@/lib/whatsapp/ad-referral";
 import { useDateFnsLocale } from "@/i18n/date-locale";
 import { toast } from "sonner";
+import { ScheduleAppointment } from "@/components/inbox/schedule-appointment";
 
 interface ContactSidebarProps {
   contact: Contact | null;
-  /** Needed only to send the "¿qué deseas devolver?" interactive list. */
+  /** Needed to send the "¿qué deseas devolver?" interactive list and for the Agenda (citas) section. */
   conversationId?: string | null;
   /** Click-to-WhatsApp: anuncio/post de origen de la conversacion (migracion 064). */
   adReferral?: AdReferral | null;
@@ -356,6 +357,14 @@ export function ContactSidebar({ contact, conversationId, adReferral, className 
 
           {/* Divider */}
           <div className="my-4 border-t border-border" />
+
+          {/* Agenda: citas de la conversacion (la pasan a "Agendada" en el tablero) */}
+          {conversationId && (
+            <>
+              <ScheduleAppointment conversationId={conversationId} canEdit={canSend} />
+              <div className="my-4 border-t border-border" />
+            </>
+          )}
 
           {/* Active Deals */}
           <div>

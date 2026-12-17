@@ -320,6 +320,7 @@ export async function confirmOrder(
     if (requestedDeliveryDate) dealUpdate.requested_delivery_at = requestedDeliveryDate.toISOString()
     if (reminderAt) dealUpdate.calendar_reminder_at = reminderAt.toISOString()
 
+    let deliveryEventId: string | null = null
     if (await hasCalendarConnected(db, ctx.accountId)) {
       const eventIds: string[] = []
       if (reminderAt) {
@@ -337,13 +338,48 @@ export async function confirmOrder(
           description: 'Fecha de entrega/recogida pedida por el cliente durante la conversación.',
           start: requestedDeliveryDate,
         })
-        if (eventId) eventIds.push(eventId)
+        if (eventId) {
+          eventIds.push(eventId)
+          deliveryEventId = eventId
+        }
       }
       if (eventIds[0]) dealUpdate.calendar_event_id = eventIds[0]
     }
 
     if (Object.keys(dealUpdate).length > 0) {
       await db.from('deals').update(dealUpdate).eq('id', draft.id)
+    }
+
+    // Tablero automático (migración 067): la fecha de entrega pedida por el
+    // cliente también queda como cita de la conversación (source 'order'),
+    // para que pase sola a "Agendada". Independiente de Google Calendar y
+    // best-effort: nunca rompe confirm_order. El recordatorio fuera de
+    // horario es un aviso para el dueño, no una cita del cliente, y no se
+    // registra aquí.
+    if (requestedDeliveryDate) {
+      try {
+        const startsAt = requestedDeliveryDate.toISOString()
+        const { data: existing } = await db
+          .from('conversation_appointments')
+          .select('id')
+          .eq('conversation_id', ctx.conversationId)
+          .eq('source', 'order')
+          .eq('starts_at', startsAt)
+          .maybeSingle()
+        if (!existing) {
+          await db.from('conversation_appointments').insert({
+            account_id: ctx.accountId,
+            conversation_id: ctx.conversationId,
+            contact_id: ctx.contactId,
+            title: `Entrega pedido ${code}`,
+            starts_at: startsAt,
+            source: 'order',
+            google_event_id: deliveryEventId,
+          })
+        }
+      } catch (err) {
+        console.warn('[confirm_order] conversation appointment step failed:', err)
+      }
     }
   } catch (err) {
     console.warn('[confirm_order] calendar step failed:', err)

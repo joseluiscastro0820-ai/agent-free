@@ -463,3 +463,15 @@ fases distintos al plan real. Con el documento real en mano:
   Cloud Console antes de poder construir nada. Fase 6 del documento original
   (más allá de integraciones ya cubiertas) sigue sin aparecer en ningún
   lado — Jose no tiene otra copia.
+
+
+## Tablero automático + Pedidos (2026-12-17)
+- Migraciones **065** (endurecer RPCs SECURITY DEFINER), **066** (bandeja de eventos de webhook, `docs/WEBHOOK_INBOX.md`) y **067** (vista `conversation_board` + tabla `conversation_appointments`) aplicadas en Supabase por la sesión coordinadora (autorizado por Jose). Código sin commitear al cierre de esta ronda.
+- Se quitó el kanban manual: `/pipelines` ahora hace `permanentRedirect("/orders")`. Nuevo `/board` (4 columnas automáticas, "Ver cerradas", tiempo real vía `use-board.ts`, estados de carga/vacío/error) y nuevo `/orders` (lista de deals del pipeline "Pedidos" con desplegable de etapa). Sidebar: "Pipelines" → "Tablero" + "Pedidos". El código de deals/stock/pagos/Acciones no se tocó.
+- Lógica compartida: `src/lib/deals/move-stage.ts` (`moveDealToStage`, extraída tal cual del antiguo `handleDealMoved`: UPDATE `stage_id` + `maybeSendDispatchTerms`), `findOrdersPipeline` en `orders-pipeline.ts` (`ensureOrdersStage` ahora la reutiliza, mismo comportamiento), `src/lib/board/cards.ts` (agrupado puro) y `details.ts` (vista previa del último mensaje).
+- Inbox: sección "Agenda" en el panel de contacto (`schedule-appointment.tsx`): agendar (POST `/api/appointments`) y cancelar cita futura (PATCH). La conversación pasa sola a Agendada/vuelve por la vista SQL.
+- `middleware.ts`: se agregaron a las rutas protegidas `/board`, `/orders`, `/actions`, `/billing`, `/returns`, `/notifications`, `/flows`, `/agents` (no `/catalog`: `/catalog/[accountId]` es público).
+- i18n: namespaces nuevos `Board`, `Orders` y claves `Inbox.sidebar.schedule*`, `Sidebar.board/orders`, `Header.board/orders` en es/en/ko.
+- Verificado: `npx tsc --noEmit` limpio; ESLint sobre los archivos tocados 0 errores; `npx vitest run` 107 archivos / 1070 tests pasan; `next dev` (puerto 3100) sin errores de consola y `/board` y `/orders` sin sesión redirigen a `/login`.
+- **No verificado:** render autenticado de `/board`, `/orders` y del diálogo Agendar (la sesión de Playwright no tiene login de la app; no se ingresaron contraseñas), ni el cambio de etapa real con envío de WhatsApp. `npm run build` completo no se corrió en esta ronda.
+- Pendientes: probar con sesión real (columnas, tiempo real, agendar/cancelar, cambio de etapa); decidir si se borran los componentes del kanban sin uso (`pipeline-board.tsx`, `deal-card.tsx`, `pipeline-settings.tsx`, `pipeline-analytics.tsx`) y las claves i18n `Pipelines.page.*` huérfanas; el aviso de WhatsApp al marcar pagado/cancelado sigue solo en `deal-form.tsx` y Acciones.

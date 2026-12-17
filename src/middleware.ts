@@ -70,7 +70,11 @@ export async function middleware(request: NextRequest) {
   }
 
   // Protected pages - redirect to login if not authenticated
-  const protectedPaths = ['/dashboard', '/inbox', '/contacts', '/pipelines', '/calendar', '/broadcasts', '/automations', '/settings']
+  // '/catalog' queda FUERA a proposito: /catalog/[accountId] es publico.
+  const protectedPaths = [
+    '/dashboard', '/inbox', '/contacts', '/pipelines', '/calendar', '/broadcasts', '/automations', '/settings',
+    '/board', '/orders', '/actions', '/billing', '/returns', '/notifications', '/flows', '/agents',
+  ]
   if (!user && protectedPaths.some(path => request.nextUrl.pathname.startsWith(path))) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'

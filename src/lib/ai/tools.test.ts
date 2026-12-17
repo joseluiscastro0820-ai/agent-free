@@ -14,7 +14,12 @@ vi.mock('@/lib/automations/engine', () => ({
   runAutomationsForTrigger: h.runAutomationsForTrigger,
 }))
 
-import { buildAiTools, executeAiTool } from './tools'
+// cancel_order fires push + admin alert after a successful cancel; stub
+// them so the guard tests below never touch Firebase/WhatsApp.
+vi.mock('@/lib/push/send-push', () => ({ sendAccountPush: vi.fn() }))
+vi.mock('@/lib/whatsapp/send-admin-alert', () => ({ sendAdminAlert: vi.fn() }))
+
+import { buildAiTools, executeAiTool, sanitizeProductSearch } from './tools'
 
 const CTX = { accountId: 'acct-1', contactId: 'contact-1', conversationId: 'conv-1' }
 
@@ -188,5 +193,148 @@ describe('executeAiTool', () => {
     const db = mockDb({}) as never
     const result = await executeAiTool(db, 'delete_everything', {}, CTX)
     expect(result).toBe('unknown tool: delete_everything')
+  })
+})
+
+/** Recording stand-in for the order tools: one fixed result per table,
+ *  every `.update(payload)` is captured so a test can assert that a
+ *  guard stopped the write (or that it happened). */
+function recDb(byTable: Record<string, { data: unknown; error?: unknown }>) {
+  const updates: { table: string; payload: Record<string, unknown> }[] = []
+  return {
+    updates,
+    from: (table: string) => {
+      const result = { data: byTable[table]?.data ?? null, error: byTable[table]?.error ?? null }
+      const chain: Record<string, unknown> = {}
+      const self = () => chain
+      chain.select = self
+      chain.eq = self
+      chain.in = self
+      chain.or = self
+      chain.limit = () => Object.assign(Promise.resolve(result), { maybeSingle: () => Promise.resolve(result) })
+      chain.maybeSingle = () => Promise.resolve(result)
+      chain.update = (payload: Record<string, unknown>) => {
+        updates.push({ table, payload })
+        return chain
+      }
+      return chain
+    },
+  }
+}
+
+describe('cancel_order guards', () => {
+  const openDeal = { id: 'deal-1', status: 'open', dispatched_at: null }
+
+  it('cancels an open, unshipped order with no payment receipt (status -> lost, by the AI)', async () => {
+    const db = recDb({ deals: { data: openDeal }, payment_proofs: { data: null } })
+    const result = await executeAiTool(db as never, 'cancel_order', { code: 'af-0001', reason: 'changed mind' }, CTX)
+    expect(result).toBe('order AF-0001 cancelled')
+    expect(db.updates).toHaveLength(1)
+    expect(db.updates[0].payload).toMatchObject({ status: 'lost', cancelled_by: 'ai' })
+  })
+
+  it('refuses to cancel when a payment receipt is pending or approved — a human resolves it', async () => {
+    const db = recDb({ deals: { data: openDeal }, payment_proofs: { data: { id: 'proof-1' } } })
+    const result = await executeAiTool(db as never, 'cancel_order', { code: 'AF-0001', reason: 'x' }, CTX)
+    expect(result).toContain('cannot cancel')
+    expect(result).toContain('human')
+    expect(db.updates).toHaveLength(0)
+  })
+
+  it('does not cancel if the payment receipt lookup itself fails', async () => {
+    const db = recDb({ deals: { data: openDeal }, payment_proofs: { data: null, error: { message: 'boom' } } })
+    const result = await executeAiTool(db as never, 'cancel_order', { code: 'AF-0001', reason: 'x' }, CTX)
+    expect(result).toContain('cancel_order failed')
+    expect(db.updates).toHaveLength(0)
+  })
+
+  it('refuses a shipped order and an order that is not open', async () => {
+    const shipped = recDb({ deals: { data: { ...openDeal, dispatched_at: '2026-12-01' } } })
+    expect(await executeAiTool(shipped as never, 'cancel_order', { code: 'AF-1', reason: 'x' }, CTX)).toContain('already shipped')
+    const won = recDb({ deals: { data: { ...openDeal, status: 'won' } } })
+    expect(await executeAiTool(won as never, 'cancel_order', { code: 'AF-1', reason: 'x' }, CTX)).toContain('already "won"')
+    expect(shipped.updates.length + won.updates.length).toBe(0)
+  })
+})
+
+describe('cancelled orders are refused by payment/return tools', () => {
+  it('send_payment_instructions refuses a lost order', async () => {
+    const db = recDb({ deals: { data: { value: 10, currency: 'COP', delivery_fee: 0, status: 'lost' } } })
+    const result = await executeAiTool(db as never, 'send_payment_instructions', { code: 'AF-0001' }, CTX)
+    expect(result).toContain('was cancelled')
+  })
+
+  it('submit_payment_proof refuses a lost order and files nothing', async () => {
+    const db = recDb({ deals: { data: { id: 'deal-1', status: 'lost' } } })
+    const result = await executeAiTool(db as never, 'submit_payment_proof', { code: 'AF-0001' }, CTX)
+    expect(result).toContain('was cancelled')
+    expect(db.updates).toHaveLength(0)
+  })
+
+  it('request_return refuses an item of a lost order', async () => {
+    const db = recDb({
+      deal_items: {
+        data: {
+          id: 'item-1',
+          deal_id: 'deal-1',
+          product_id: 'p-1',
+          product_name: 'Taza',
+          quantity: 1,
+          deals: { account_id: 'acct-1', contact_id: 'contact-1', status: 'lost' },
+        },
+      },
+    })
+    const result = await executeAiTool(
+      db as never,
+      'request_return',
+      { item_id: 'item-1', reason: 'broken', reason_category: 'warranty' },
+      CTX,
+    )
+    expect(result).toBe('cannot file a return — this order was cancelled')
+  })
+})
+
+describe('check_product', () => {
+  it('reports a query error instead of claiming there are no products', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const db = {
+      from: () => {
+        const result = { data: null, error: { message: 'syntax error in filter' } }
+        const chain: Record<string, unknown> = {}
+        const self = () => chain
+        chain.select = self
+        chain.eq = self
+        chain.or = self
+        chain.limit = () => Promise.resolve(result)
+        return chain
+      },
+    }
+    const out = await executeAiTool(db as never, 'check_product', { query: 'taza' }, CTX)
+    expect(out).toContain('check_product failed')
+    expect(out).not.toContain('no active products')
+    expect(spy).toHaveBeenCalled()
+    spy.mockRestore()
+  })
+
+  it('refuses a query that is only filter syntax', async () => {
+    const db = recDb({})
+    const out = await executeAiTool(db as never, 'check_product', { query: '%,().*_' }, CTX)
+    expect(out).toContain('needs a query')
+  })
+})
+
+describe('sanitizeProductSearch', () => {
+  it('strips PostgREST filter and LIKE metacharacters', () => {
+    expect(sanitizeProductSearch('taza%,category.eq.x')).toBe('taza category eq x')
+    expect(sanitizeProductSearch('a(b)c*d_e\\f"g\'h')).toBe('a b c d e f g h')
+  })
+
+  it('keeps ordinary product text, accents and digits', () => {
+    expect(sanitizeProductSearch('  Café 500 g  ')).toBe('Café 500 g')
+  })
+
+  it('returns empty when nothing searchable is left, and caps the length', () => {
+    expect(sanitizeProductSearch('%,().')).toBe('')
+    expect(sanitizeProductSearch('a'.repeat(300))).toHaveLength(80)
   })
 })

@@ -42,6 +42,25 @@ BEGIN
     RAISE EXCEPTION 'public.accounts is missing — migration 017 did not apply';
   END IF;
 
+  -- Hardening 065: anon (clave publica) no debe poder ejecutar RPCs
+  -- internas SECURITY DEFINER. has_function_privilege tiene en cuenta
+  -- el EXECUTE heredado de PUBLIC, que es justo lo que se olvida.
+  IF has_function_privilege('anon', 'public.record_webhook_failure(uuid, integer)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'anon can EXECUTE record_webhook_failure — migration 065 did not apply';
+  END IF;
+  IF has_function_privilege('anon', 'public.reserve_stock_for_deal(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'anon can EXECUTE reserve_stock_for_deal — migration 065 did not apply';
+  END IF;
+  IF has_function_privilege('anon', 'public.assign_order_code(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'anon can EXECUTE assign_order_code — migration 065 did not apply';
+  END IF;
+  IF has_function_privilege('authenticated', 'public.reserve_stock_for_deal(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated can EXECUTE reserve_stock_for_deal — migration 065 did not apply';
+  END IF;
+  IF NOT has_function_privilege('service_role', 'public.reserve_stock_for_deal(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'service_role cannot EXECUTE reserve_stock_for_deal — migration 065 broke the AI order flow';
+  END IF;
+
   RAISE NOTICE 'schema verification passed';
 END
 $$;
