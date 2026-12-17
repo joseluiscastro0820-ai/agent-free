@@ -50,6 +50,11 @@ import {
 import { format, isToday, isYesterday, differenceInHours } from "date-fns";
 import type { Locale } from "date-fns";
 import { useTranslations } from "next-intl";
+import {
+  OUTSIDE_24H_META_CODE,
+  OUTSIDE_24H_WINDOW_CODE,
+} from "@/lib/whatsapp/meta-errors";
+import { isSessionExpired } from "@/lib/whatsapp/session-window";
 import { useDateFnsLocale } from "@/i18n/date-locale";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -208,6 +213,7 @@ export function MessageThread({
   const dateLocale = useDateFnsLocale();
   const tTimer = useTranslations("Inbox.sessionTimer");
   const tQuote = useTranslations("Inbox.replyQuote");
+  const tMeta = useTranslations("Inbox.metaErrors");
 
   const { user } = useAuth();
   const { getPresence, getRow, now } = usePresence();
@@ -292,7 +298,8 @@ export function MessageThread({
     if (!lastCustomerMsg) return { expired: true, remaining: "No customer messages" };
 
     const hoursSince = differenceInHours(new Date(), new Date(lastCustomerMsg.created_at));
-    const expired = hoursSince >= 24;
+    // Same rule the server enforces on /api/whatsapp/send (409).
+    const expired = isSessionExpired(lastCustomerMsg.created_at);
 
     if (expired) {
       return { expired: true, remaining: tTimer("expired") };
@@ -862,11 +869,19 @@ export function MessageThread({
         const payload = await res.json().catch(() => ({}));
 
         if (!res.ok) {
-          const reason = payload?.error || `HTTP ${res.status}`;
+          const windowClosed = payload?.code === OUTSIDE_24H_WINDOW_CODE;
+          const reason = windowClosed
+            ? tMeta("outsideWindow")
+            : payload?.error || `HTTP ${res.status}`;
           console.error("Failed to send message:", reason);
-          toast.error(`Failed to send: ${reason}`);
+          toast.error(windowClosed ? reason : `Failed to send: ${reason}`);
           // Mark the optimistic bubble as failed so the user sees what happened
-          onUpdateMessage(tempId, { status: "failed" });
+          onUpdateMessage(
+            tempId,
+            windowClosed
+              ? { status: "failed", error_code: OUTSIDE_24H_META_CODE }
+              : { status: "failed" },
+          );
           return;
         }
 
@@ -881,7 +896,7 @@ export function MessageThread({
         onUpdateMessage(tempId, { status: "failed" });
       }
     },
-    [conversation, onNewMessage, onUpdateMessage]
+    [conversation, onNewMessage, onUpdateMessage, tMeta]
   );
 
   const handleSendMedia = useCallback(
@@ -928,10 +943,18 @@ export function MessageThread({
         const data = await res.json().catch(() => ({}));
 
         if (!res.ok) {
-          const reason = data?.error || `HTTP ${res.status}`;
+          const windowClosed = data?.code === OUTSIDE_24H_WINDOW_CODE;
+          const reason = windowClosed
+            ? tMeta("outsideWindow")
+            : data?.error || `HTTP ${res.status}`;
           console.error("Failed to send media:", reason);
-          toast.error(`Failed to send: ${reason}`);
-          onUpdateMessage(tempId, { status: "failed" });
+          toast.error(windowClosed ? reason : `Failed to send: ${reason}`);
+          onUpdateMessage(
+            tempId,
+            windowClosed
+              ? { status: "failed", error_code: OUTSIDE_24H_META_CODE }
+              : { status: "failed" },
+          );
           // The upload never reached the recipient — GC the orphaned
           // object rather than leaving it in the public bucket forever.
           void deleteAccountMedia(CHAT_MEDIA_BUCKET, payload.path).catch(() => {});
@@ -947,7 +970,7 @@ export function MessageThread({
         void deleteAccountMedia(CHAT_MEDIA_BUCKET, payload.path).catch(() => {});
       }
     },
-    [conversation, onNewMessage, onUpdateMessage],
+    [conversation, onNewMessage, onUpdateMessage, tMeta],
   );
 
   const handleSendInteractive = useCallback(
@@ -985,10 +1008,18 @@ export function MessageThread({
         const data = await res.json().catch(() => ({}));
 
         if (!res.ok) {
-          const reason = data?.error || `HTTP ${res.status}`;
+          const windowClosed = data?.code === OUTSIDE_24H_WINDOW_CODE;
+          const reason = windowClosed
+            ? tMeta("outsideWindow")
+            : data?.error || `HTTP ${res.status}`;
           console.error("Failed to send interactive message:", reason);
-          toast.error(`Failed to send: ${reason}`);
-          onUpdateMessage(tempId, { status: "failed" });
+          toast.error(windowClosed ? reason : `Failed to send: ${reason}`);
+          onUpdateMessage(
+            tempId,
+            windowClosed
+              ? { status: "failed", error_code: OUTSIDE_24H_META_CODE }
+              : { status: "failed" },
+          );
           return;
         }
 
@@ -1000,7 +1031,7 @@ export function MessageThread({
         onUpdateMessage(tempId, { status: "failed" });
       }
     },
-    [conversation, onNewMessage, onUpdateMessage],
+    [conversation, onNewMessage, onUpdateMessage, tMeta],
   );
 
   const handleStatusChange = useCallback(

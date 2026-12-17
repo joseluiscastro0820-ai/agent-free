@@ -36,6 +36,8 @@ import {
 } from '@/lib/whatsapp/interactive';
 import { decrypt, encrypt, isLegacyFormat } from '@/lib/whatsapp/encryption';
 import { supabaseAdmin } from '@/lib/flows/admin-client';
+import { checkSessionWindow } from '@/lib/whatsapp/session-window';
+import { OUTSIDE_24H_WINDOW_CODE } from '@/lib/whatsapp/meta-errors';
 import {
   sanitizePhoneForMeta,
   isValidE164,
@@ -65,11 +67,25 @@ export const VALID_MESSAGE_TYPES = [
 export class SendMessageError extends Error {
   readonly code: string;
   readonly status: number;
-  constructor(code: string, message: string, status: number) {
+  /**
+   * The original Meta failure (a `MetaApiError`) when `code` is
+   * 'meta_error'. Server-side callers pass it to `reportMetaTokenFailure`
+   * (token-health.server.ts): this module is reachable from client
+   * bundles, so it must not import anything that pulls in server-only
+   * code (firebase-admin) itself.
+   */
+  readonly metaError?: unknown;
+  constructor(
+    code: string,
+    message: string,
+    status: number,
+    metaError?: unknown
+  ) {
     super(message);
     this.name = 'SendMessageError';
     this.code = code;
     this.status = status;
+    this.metaError = metaError;
   }
 }
 
@@ -240,6 +256,28 @@ export async function sendMessageToConversation(
       'Contact phone number not found',
       400
     );
+  }
+
+  // 24-hour customer-service window: everything except an approved
+  // template (text, media, interactive) is only deliverable within 24 h of
+  // the customer's last inbound message. Same rule as the inbox composer
+  // (session-window.ts). Rejecting here gives callers a stable, translatable
+  // code instead of Meta's 131047 after a wasted round trip. Fails open if
+  // the lookup itself errors. Other free-form callers of this core
+  // (order-confirmation notices, dispatch terms, the AI order tools) were
+  // already refused by Meta in the same situation; they now fail earlier
+  // with this code and, being best-effort, swallow it as before. The AI
+  // auto-reply, flows, automations and broadcasts send through their own
+  // paths (meta-send.ts / broadcast-core.ts), which this does not touch.
+  if (messageType !== 'template') {
+    const windowCheck = await checkSessionWindow(db, conversationId);
+    if (!windowCheck.ok) {
+      throw new SendMessageError(
+        OUTSIDE_24H_WINDOW_CODE,
+        'The 24-hour customer service window is closed: only template messages can be sent to this customer right now',
+        409
+      );
+    }
   }
 
   const sanitizedPhone = sanitizePhoneForMeta(contact.phone);
@@ -434,7 +472,14 @@ export async function sendMessageToConversation(
     const message =
       err instanceof Error ? err.message : 'Unknown Meta API error';
     console.error('[send-message] Meta send failed for all variants:', message);
-    throw new SendMessageError('meta_error', `Meta API error: ${message}`, 502);
+    // The original error rides along so server callers can flag an
+    // expired token (Meta 190) via token-health.server.ts.
+    throw new SendMessageError(
+      'meta_error',
+      `Meta API error: ${message}`,
+      502,
+      err
+    );
   }
 
   if (workingPhone !== sanitizedPhone) {

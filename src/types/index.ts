@@ -407,6 +407,13 @@ export interface Message {
    * badge in the inbox. Migration 033.
    */
   ai_generated?: boolean;
+  /**
+   * Meta's error code / text when this outbound message failed (from the
+   * delivery-status webhook, `errors[0]`). Migration 069; null/absent on
+   * older rows or while the migration is not applied.
+   */
+  error_code?: number | null;
+  error_message?: string | null;
 }
 
 export type ReactionActor = 'customer' | 'agent';

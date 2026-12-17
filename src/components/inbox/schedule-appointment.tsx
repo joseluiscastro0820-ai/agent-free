@@ -66,6 +66,32 @@ export function ScheduleAppointment({ conversationId, canEdit }: ScheduleAppoint
     void load();
   }, [load]);
 
+  // Tiempo real: una cita creada o cancelada por la IA (o por otro agente)
+  // aparece sola. `conversation_appointments` esta en la publicacion
+  // supabase_realtime (migracion 067); el RLS limita los eventos a la cuenta.
+  useEffect(() => {
+    const supabase = createClient();
+    const channel = supabase
+      // Sufijo unico: el panel puede estar montado dos veces (cajon movil y
+      // panel de escritorio) y un canal con el mismo nombre no admite
+      // callbacks nuevos una vez suscrito.
+      .channel(`appointments:${conversationId}:${Math.random().toString(36).slice(2)}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "conversation_appointments",
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        () => void load(),
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [conversationId, load]);
+
   function openDialog() {
     setStartsAt("");
     setTitle("");

@@ -70,6 +70,18 @@
 // is the ONLY path that sets deals.status = 'won', which is what makes
 // an order show up in Acciones' existing "Pedidos por despachar"
 // section. See src/lib/payments/create-pending-payment-proof.ts.
+//
+// schedule_appointment / cancel_appointment (added 2026-12-17) let the
+// model book a slot for the current contact in `conversation_appointments`
+// (migration 067, source='ai'), which moves the conversation to "Agendada"
+// on the board. They ONLY schedule: they never read or write deals,
+// orders, payments or `deals.status` (the cancel_order / 'won' rules above
+// are untouched). Logic lives in ./appointment-tools.ts: future time
+// required, interpreted in the business timezone (America/Bogota, no
+// per-account timezone exists), idempotent per slot, max 3 upcoming per
+// conversation, Google Calendar best effort, and cancel only touches
+// appointments the AI itself booked. conversation_id comes from
+// ToolContext (the inbound thread), never from the model.
 // ============================================================
 
 import type { SupabaseClient } from '@supabase/supabase-js'
@@ -84,6 +96,15 @@ import { createPendingReturn } from '@/lib/returns/create-pending-return'
 import { addToCart, removeFromCart, viewCart, confirmOrder } from '@/lib/deals/conversation-cart'
 import { createPendingPaymentProof } from '@/lib/payments/create-pending-payment-proof'
 import { formatCurrency } from '@/lib/currency'
+import {
+  APPOINTMENT_TIMEZONE,
+  DEFAULT_APPOINTMENT_MINUTES,
+  MAX_ACTIVE_APPOINTMENTS_PER_CONVERSATION,
+  MAX_APPOINTMENT_MINUTES,
+  MIN_APPOINTMENT_MINUTES,
+  cancelAppointment,
+  scheduleAppointment,
+} from './appointment-tools'
 import type { ToolDefinition } from './types'
 
 export interface ToolContext {
@@ -323,6 +344,44 @@ export async function buildAiTools(db: SupabaseClient, accountId: string): Promi
           note: { type: 'string', description: 'Anything useful the customer said about the payment (e.g. which method they used), in their own words. Optional.' },
         },
         required: ['code'],
+      },
+    },
+    {
+      name: 'schedule_appointment',
+      description:
+        `Book an appointment (visit, consultation, pickup slot...) for the CURRENT customer on this conversation, but ONLY after the customer clearly agreed to a specific day AND time — if either is missing or vague, ask first and never guess. starts_at is the business's LOCAL wall-clock time in ${APPOINTMENT_TIMEZONE}, formatted "YYYY-MM-DDTHH:mm" with NO timezone suffix (e.g. "2026-12-20T15:00"); work out relative dates ("mañana", "el viernes") from the current date given in the system prompt. It must be in the future. Booking the same slot twice does nothing, and a conversation can hold at most ${MAX_ACTIVE_APPOINTMENTS_PER_CONVERSATION} upcoming appointments. This only books a slot for the team — never promise anything beyond the day and time, and it never touches orders or payments.`,
+      parameters: {
+        type: 'object',
+        properties: {
+          starts_at: {
+            type: 'string',
+            description: `Local date and time in ${APPOINTMENT_TIMEZONE}, "YYYY-MM-DDTHH:mm", e.g. "2026-12-20T15:00".`,
+          },
+          title: {
+            type: 'string',
+            description: 'Short label for the appointment (what it is for), e.g. "Consulta inicial". Optional.',
+          },
+          duration_minutes: {
+            type: 'integer',
+            description: `Length in minutes (${MIN_APPOINTMENT_MINUTES}-${MAX_APPOINTMENT_MINUTES}). Optional; defaults to ${DEFAULT_APPOINTMENT_MINUTES}.`,
+          },
+        },
+        required: ['starts_at'],
+      },
+    },
+    {
+      name: 'cancel_appointment',
+      description:
+        'Cancel an upcoming appointment that YOU booked for the CURRENT customer on this conversation, when the customer asks to cancel it. Appointments set by the team cannot be cancelled by you. If there is only one upcoming appointment you may omit starts_at; if there are several, ask which one and pass its starts_at (same local "YYYY-MM-DDTHH:mm" format). To change a time, cancel the old one and book the new one.',
+      parameters: {
+        type: 'object',
+        properties: {
+          starts_at: {
+            type: 'string',
+            description: `Local start of the appointment to cancel in ${APPOINTMENT_TIMEZONE}, "YYYY-MM-DDTHH:mm". Optional when there is only one.`,
+          },
+        },
+        required: [],
       },
     },
   )
@@ -697,6 +756,10 @@ const handlers: Record<string, ToolHandler> = {
 
     return `payment claim filed for order ${code}, pending human verification — tell the customer a human will confirm it soon, never that it is already confirmed`
   },
+
+  schedule_appointment: async (db, args, ctx) => scheduleAppointment(db, ctx, args),
+
+  cancel_appointment: async (db, args, ctx) => cancelAppointment(db, ctx, args),
 }
 
 /**

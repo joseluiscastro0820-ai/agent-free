@@ -5,6 +5,7 @@ import { sendAccountPush } from '@/lib/push/send-push'
 import { formatCurrency } from '@/lib/currency'
 import { ensureOrderCode } from '@/lib/deals/order-code'
 import { sendMessageToConversation } from '@/lib/whatsapp/send-message'
+import { reportMetaTokenFailure } from '@/lib/whatsapp/token-health.server'
 import { supabaseAdmin } from '@/lib/flows/admin-client'
 
 function bad(message: string) {
@@ -81,9 +82,10 @@ export async function POST(request: Request) {
         conversationId: deal.conversation_id,
         messageType: 'text',
         contentText: `✅ Tu pedido fue confirmado. Código: ${orderCode} — guárdalo, lo necesitarás si deseas cancelarlo o solicitar una devolución más adelante.`,
-      }).catch((err) =>
-        console.error('[push/notify-deal-won] order-code message failed:', err),
-      )
+      }).catch(async (err) => {
+        console.error('[push/notify-deal-won] order-code message failed:', err)
+        await reportMetaTokenFailure(accountId, err)
+      })
     }
 
     return NextResponse.json({ ok: true })

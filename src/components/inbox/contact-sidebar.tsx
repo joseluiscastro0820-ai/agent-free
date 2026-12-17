@@ -17,7 +17,6 @@ import {
   Tag as TagIcon,
   DollarSign,
   StickyNote,
-  Plus,
   Undo2,
   Loader2,
 } from "lucide-react";
@@ -31,9 +30,13 @@ import type { AdReferral } from "@/lib/whatsapp/ad-referral";
 import { useDateFnsLocale } from "@/i18n/date-locale";
 import { toast } from "sonner";
 import { ScheduleAppointment } from "@/components/inbox/schedule-appointment";
+import { ContactFichaCard } from "@/components/inbox/contact-ficha-card";
+import { ContactNoteInput } from "@/components/inbox/contact-note-input";
 
 interface ContactSidebarProps {
   contact: Contact | null;
+  /** Cambia cuando hay actividad nueva en la conversacion (p. ej. `last_message_at`); recarga la Ficha. */
+  refreshKey?: string | null;
   /** Needed to send the "¿qué deseas devolver?" interactive list and for the Agenda (citas) section. */
   conversationId?: string | null;
   /** Click-to-WhatsApp: anuncio/post de origen de la conversacion (migracion 064). */
@@ -42,7 +45,7 @@ interface ContactSidebarProps {
   className?: string;
 }
 
-export function ContactSidebar({ contact, conversationId, adReferral, className }: ContactSidebarProps) {
+export function ContactSidebar({ contact, refreshKey, conversationId, adReferral, className }: ContactSidebarProps) {
   const tSidebar = useTranslations("Inbox.sidebar");
   const tThread = useTranslations("Inbox.messageThread");
   const dateLocale = useDateFnsLocale();
@@ -53,8 +56,6 @@ export function ContactSidebar({ contact, conversationId, adReferral, className 
   const [deals, setDeals] = useState<Deal[]>([]);
   const [notes, setNotes] = useState<ContactNote[]>([]);
   const [tags, setTags] = useState<(Tag & { contact_tag_id: string })[]>([]);
-  const [newNote, setNewNote] = useState("");
-  const [addingNote, setAddingNote] = useState(false);
   const [requestingReturn, setRequestingReturn] = useState(false);
 
   const fetchContactData = useCallback(async () => {
@@ -110,10 +111,11 @@ export function ContactSidebar({ contact, conversationId, adReferral, className 
     // fixes the `preserve-manual-memoization` lint error.
   }, [contact]);
 
-  const handleAddNote = useCallback(async () => {
-    if (!contact || !newNote.trim()) return;
-    if (!accountId) return;
-    setAddingNote(true);
+  // Guarda la nota (tabla contact_notes). Devuelve true si se guardo, para
+  // que ContactNoteInput borre el borrador solo en ese caso.
+  const handleAddNote = useCallback(async (text: string): Promise<boolean> => {
+    if (!contact || !text.trim()) return false;
+    if (!accountId) return false;
 
     const supabase = createClient();
     const {
@@ -127,17 +129,18 @@ export function ContactSidebar({ contact, conversationId, adReferral, className 
         contact_id: contact.id,
         account_id: accountId,
         user_id: user?.id,
-        note_text: newNote.trim(),
+        note_text: text.trim(),
       })
       .select()
       .single();
 
-    if (!error && data) {
-      setNotes((prev) => [data, ...prev]);
-      setNewNote("");
+    if (error || !data) {
+      toast.error(tSidebar("noteSaveFailed"));
+      return false;
     }
-    setAddingNote(false);
-  }, [contact, newNote, accountId]);
+    setNotes((prev) => [data, ...prev]);
+    return true;
+  }, [contact, accountId, tSidebar]);
 
   const handleRequestReturn = useCallback(async () => {
     if (!contact || !conversationId) return;
@@ -358,6 +361,17 @@ export function ContactSidebar({ contact, conversationId, adReferral, className 
           {/* Divider */}
           <div className="my-4 border-t border-border" />
 
+          {/* Ficha: campos personalizados con valor (solo lectura) */}
+          <ContactFichaCard
+            key={contact.id}
+            contactId={contact.id}
+            refreshKey={refreshKey}
+            canEdit={canSend}
+          />
+
+          {/* Divider */}
+          <div className="my-4 border-t border-border" />
+
           {/* Agenda: citas de la conversacion (la pasan a "Agendada" en el tablero) */}
           {conversationId && (
             <>
@@ -433,23 +447,11 @@ export function ContactSidebar({ contact, conversationId, adReferral, className 
               {tSidebar("notes")}
             </div>
             <div className="mt-2">
-              <div className="flex gap-2">
-                <textarea
-                  value={newNote}
-                  onChange={(e) => setNewNote(e.target.value)}
-                  placeholder={tSidebar("addNotePlaceholder")}
-                  rows={2}
-                  className="flex-1 resize-none rounded-lg border border-border bg-muted px-3 py-2 text-xs text-foreground placeholder-muted-foreground outline-none focus:border-primary/50"
-                />
-                <Button
-                  size="sm"
-                  className="h-auto bg-primary px-2 hover:bg-primary/90"
-                  onClick={handleAddNote}
-                  disabled={!newNote.trim() || addingNote}
-                >
-                  <Plus className="h-3 w-3" />
-                </Button>
-              </div>
+              <ContactNoteInput
+                key={contact.id}
+                contactId={contact.id}
+                onAdd={handleAddNote}
+              />
 
               <div className="mt-2 space-y-2">
                 {notes.map((note) => (

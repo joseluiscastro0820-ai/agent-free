@@ -34,6 +34,7 @@
 import { requireApiKey } from '@/lib/auth/api-context';
 import { ok, fail, toApiErrorResponse } from '@/lib/api/v1/respond';
 import { resolveConversationByPhone } from '@/lib/whatsapp/resolve-conversation';
+import { reportMetaTokenFailure } from '@/lib/whatsapp/token-health.server';
 import {
   sendMessageToConversation,
   validateSendMessageParams,
@@ -42,8 +43,10 @@ import {
 import type { InteractiveMessagePayload } from '@/lib/whatsapp/interactive';
 
 export async function POST(request: Request) {
+  let accountIdForReport: string | undefined;
   try {
     const ctx = await requireApiKey(request, 'messages:send');
+    accountIdForReport = ctx.accountId;
 
     const body = (await request.json().catch(() => null)) as Record<
       string,
@@ -139,6 +142,10 @@ export async function POST(request: Request) {
     );
   } catch (err) {
     if (err instanceof SendMessageError) {
+      // Expired/invalid token (Meta 190): flag the account + notify once.
+      if (err.code === 'meta_error' && accountIdForReport) {
+        await reportMetaTokenFailure(accountIdForReport, err);
+      }
       return fail(err.code, err.message, err.status);
     }
     return toApiErrorResponse(err);

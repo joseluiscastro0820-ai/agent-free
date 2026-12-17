@@ -5,6 +5,7 @@ import {
   engineSendInteractiveList,
 } from '@/lib/flows/meta-send'
 import { decrypt } from '@/lib/whatsapp/encryption'
+import { reportMetaTokenFailure } from '@/lib/whatsapp/token-health.server'
 import {
   sanitizePhoneForMeta,
   isValidE164,
@@ -198,7 +199,11 @@ async function sendViaMeta(input: SendInput): Promise<{ whatsapp_message_id: str
       break
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
-      if (!isRecipientNotAllowedError(msg)) throw err
+      if (!isRecipientNotAllowedError(msg)) {
+        // Expired/invalid token (Meta 190): flag the account + notify once.
+        await reportMetaTokenFailure(input.accountId, err)
+        throw err
+      }
       lastError = err
     }
   }

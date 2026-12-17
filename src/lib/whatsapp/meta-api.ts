@@ -24,18 +24,161 @@ export interface MetaPhoneInfo {
 }
 
 interface MetaErrorResponse {
-  error?: { message?: string; code?: number; type?: string }
+  error?: {
+    message?: string
+    code?: number
+    error_subcode?: number
+    type?: string
+  }
+}
+
+/**
+ * Error thrown for every non-2xx Meta response. Still an `Error` whose
+ * `message` is exactly what the old plain `Error` carried, so existing
+ * callers / `isRecipientNotAllowedError(message)` keep working; the extra
+ * fields let callers react to the HTTP status and Meta's error code
+ * (token expired = 190, rate limit, transient 5xx, ...).
+ */
+export class MetaApiError extends Error {
+  readonly status: number
+  /** Meta's `error.code` (e.g. 190, 131047), when the body had one. */
+  readonly code: number | null
+  readonly subcode: number | null
+  /** Parsed `Retry-After` header in ms, when Meta sent a usable one. */
+  readonly retryAfterMs: number | null
+  constructor(
+    message: string,
+    init: {
+      status: number
+      code?: number | null
+      subcode?: number | null
+      retryAfterMs?: number | null
+    }
+  ) {
+    super(message)
+    this.name = 'MetaApiError'
+    this.status = init.status
+    this.code = init.code ?? null
+    this.subcode = init.subcode ?? null
+    this.retryAfterMs = init.retryAfterMs ?? null
+  }
+}
+
+/** `Retry-After` is either delta-seconds or an HTTP date. Null if unusable. */
+export function parseRetryAfterMs(
+  value: string | null | undefined,
+  now: number = Date.now()
+): number | null {
+  if (!value) return null
+  const trimmed = value.trim()
+  if (/^\d+(\.\d+)?$/.test(trimmed)) {
+    return Math.round(Number(trimmed) * 1000)
+  }
+  const at = Date.parse(trimmed)
+  if (Number.isNaN(at)) return null
+  return Math.max(0, at - now)
 }
 
 async function throwMetaError(response: Response, fallback: string): Promise<never> {
   let message = fallback
+  let code: number | null = null
+  let subcode: number | null = null
   try {
     const data = (await response.json()) as MetaErrorResponse
     if (data.error?.message) message = data.error.message
+    if (typeof data.error?.code === 'number') code = data.error.code
+    if (typeof data.error?.error_subcode === 'number') {
+      subcode = data.error.error_subcode
+    }
   } catch {
     // response body wasn't JSON — keep the fallback
   }
-  throw new Error(message)
+  throw new MetaApiError(message, {
+    status: response.status,
+    code,
+    subcode,
+    retryAfterMs: parseRetryAfterMs(response.headers?.get?.('retry-after')),
+  })
+}
+
+// ============================================================
+// Retry policy for message-send POSTs
+// ============================================================
+//
+// Meta's messages endpoint has NO idempotency key, so a blind retry of a
+// POST that Meta may already have accepted would deliver the message to the
+// customer twice. We therefore retry ONLY when Meta answered explicitly
+// with a status that means "not processed, try again":
+//   - 429 (rate limited)  - 500/502/503/504 (and any other 5xx)
+// We NEVER retry a network failure / timeout (the request may have reached
+// Meta and been accepted - we cannot know), nor any other 4xx (validation,
+// auth, window: retrying cannot help and 4xx are definitive).
+// Residual risk (documented in docs/WEBHOOK_INBOX.md section "Reintentos"):
+// a 5xx that Meta emitted AFTER accepting the message would duplicate it.
+
+export const SEND_RETRY = {
+  /** Retries after the first attempt (so up to 3 requests in total). */
+  maxRetries: 2,
+  baseDelayMs: 500,
+  maxDelayMs: 4000,
+  /** A Retry-After longer than this is not waited out in a request. */
+  maxRetryAfterMs: 8000,
+} as const
+
+export function isRetryableSendStatus(status: number): boolean {
+  return status === 429 || (status >= 500 && status <= 599)
+}
+
+/** Exponential backoff with jitter: 50-100% of min(max, base * 2^attempt). */
+export function backoffDelayMs(
+  attempt: number,
+  random: () => number = Math.random
+): number {
+  const ceiling = Math.min(
+    SEND_RETRY.maxDelayMs,
+    SEND_RETRY.baseDelayMs * 2 ** attempt
+  )
+  return Math.round(ceiling * (0.5 + random() * 0.5))
+}
+
+/**
+ * POST a message to Meta with the retry policy above. Resolves with the
+ * successful Response; throws `MetaApiError` otherwise (after the retries
+ * for 429/5xx are used up, immediately for anything else). A fetch() that
+ * rejects (network / timeout) is rethrown at once, never retried.
+ */
+async function postMessageWithRetry(
+  url: string,
+  accessToken: string,
+  body: unknown
+): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify(body),
+    })
+    if (response.ok) return response
+
+    const retryAfterMs = parseRetryAfterMs(response.headers?.get?.('retry-after'))
+    const canRetry =
+      attempt < SEND_RETRY.maxRetries &&
+      isRetryableSendStatus(response.status) &&
+      (retryAfterMs === null || retryAfterMs <= SEND_RETRY.maxRetryAfterMs)
+    if (!canRetry) {
+      await throwMetaError(response, `Meta API error: ${response.status}`)
+    }
+    // Drain the failed body so the connection can be reused.
+    await response.text().catch(() => '')
+    const wait = retryAfterMs ?? backoffDelayMs(attempt)
+    console.warn(
+      `[meta-api] ${response.status} from Meta, retry ${attempt + 1}/${SEND_RETRY.maxRetries} in ${wait}ms`
+    )
+    await new Promise((resolve) => setTimeout(resolve, wait))
+  }
 }
 
 // ============================================================
@@ -244,17 +387,7 @@ export async function sendTextMessage(
   if (contextMessageId) {
     body.context = { message_id: contextMessageId }
   }
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${accessToken}`,
-    },
-    body: JSON.stringify(body),
-  })
-  if (!response.ok) {
-    await throwMetaError(response, `Meta API error: ${response.status}`)
-  }
+  const response = await postMessageWithRetry(url, accessToken, body)
   const data = await response.json()
   return { messageId: data.messages[0].id }
 }
@@ -310,17 +443,7 @@ export async function sendMediaMessage(
   }
   if (contextMessageId) body.context = { message_id: contextMessageId }
 
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${accessToken}`,
-    },
-    body: JSON.stringify(body),
-  })
-  if (!response.ok) {
-    await throwMetaError(response, `Meta API error: ${response.status}`)
-  }
+  const response = await postMessageWithRetry(url, accessToken, body)
   const data = await response.json()
   return { messageId: data.messages[0].id }
 }
@@ -428,17 +551,7 @@ export async function sendTemplateMessage(
     body.context = { message_id: contextMessageId }
   }
 
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${accessToken}`,
-    },
-    body: JSON.stringify(body),
-  })
-  if (!response.ok) {
-    await throwMetaError(response, `Meta API error: ${response.status}`)
-  }
+  const response = await postMessageWithRetry(url, accessToken, body)
   const data = await response.json()
   return { messageId: data.messages[0].id }
 }
@@ -682,23 +795,13 @@ export async function sendReactionMessage(
 ): Promise<MetaSendResult> {
   const { phoneNumberId, accessToken, to, targetMessageId, emoji } = args
   const url = `${META_API_BASE}/${phoneNumberId}/messages`
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${accessToken}`,
-    },
-    body: JSON.stringify({
-      messaging_product: 'whatsapp',
-      recipient_type: 'individual',
-      to,
-      type: 'reaction',
-      reaction: { message_id: targetMessageId, emoji },
-    }),
+  const response = await postMessageWithRetry(url, accessToken, {
+    messaging_product: 'whatsapp',
+    recipient_type: 'individual',
+    to,
+    type: 'reaction',
+    reaction: { message_id: targetMessageId, emoji },
   })
-  if (!response.ok) {
-    await throwMetaError(response, `Meta API error: ${response.status}`)
-  }
   const data = await response.json()
   return { messageId: data.messages[0].id }
 }
@@ -818,17 +921,7 @@ export async function sendInteractiveButtons(
   if (contextMessageId) body.context = { message_id: contextMessageId }
 
   const url = `${META_API_BASE}/${phoneNumberId}/messages`
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${accessToken}`,
-    },
-    body: JSON.stringify(body),
-  })
-  if (!response.ok) {
-    await throwMetaError(response, `Meta API error: ${response.status}`)
-  }
+  const response = await postMessageWithRetry(url, accessToken, body)
   const data = await response.json()
   return { messageId: data.messages[0].id }
 }
@@ -950,17 +1043,7 @@ export async function sendInteractiveList(
   if (contextMessageId) body.context = { message_id: contextMessageId }
 
   const url = `${META_API_BASE}/${phoneNumberId}/messages`
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${accessToken}`,
-    },
-    body: JSON.stringify(body),
-  })
-  if (!response.ok) {
-    await throwMetaError(response, `Meta API error: ${response.status}`)
-  }
+  const response = await postMessageWithRetry(url, accessToken, body)
   const data = await response.json()
   return { messageId: data.messages[0].id }
 }

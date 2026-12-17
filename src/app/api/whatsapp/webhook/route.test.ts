@@ -203,6 +203,7 @@ vi.mock('@/lib/webhooks/deliver', () => ({
 }))
 
 import { POST } from './route'
+import { processWebhook } from '@/lib/whatsapp/process-webhook'
 import { getMediaUrl, downloadMedia } from '@/lib/whatsapp/meta-api'
 
 const mockGetMediaUrl = vi.mocked(getMediaUrl)
@@ -524,6 +525,54 @@ describe('inbound webhook: inbound media is mirrored (#466)', () => {
     expect(mockGetMediaUrl).not.toHaveBeenCalled()
     expect(h.state.storageUploads).toHaveLength(0)
     expect(h.state.upsertCalls[0].row).toMatchObject({ media_type: null })
+  })
+})
+
+// Re-processing from webhook_events_inbox (docs/WEBHOOK_INBOX.md): the same
+// payload goes through processWebhook(..., { replay: true }). The unique
+// (conversation_id, message_id) upsert is what makes that safe.
+describe('inbound webhook: replay from the inbox is idempotent', () => {
+  function inboundBody(message: Record<string, unknown> = TEXT_MESSAGE) {
+    return {
+      entry: [
+        {
+          id: 'e1',
+          changes: [
+            {
+              field: 'messages',
+              value: {
+                messaging_product: 'whatsapp',
+                metadata: { display_phone_number: '1', phone_number_id: 'pn-1' },
+                contacts: [{ wa_id: '15551230000', profile: { name: 'Ada' } }],
+                messages: [message],
+              },
+            },
+          ],
+        },
+      ],
+    } as unknown as Parameters<typeof processWebhook>[0]
+  }
+
+  it('a message that was already stored is ignored: no AI, flows, automations, webhooks or unread bump', async () => {
+    h.state.messageUpsertResult = [] // unique index conflict => already processed
+
+    await processWebhook(inboundBody(), { replay: true })
+
+    expect(h.state.upsertCalls).toHaveLength(1)
+    expect(h.state.rpcCalls).toHaveLength(0)
+    expect(h.dispatchInboundToFlows).not.toHaveBeenCalled()
+    expect(h.runAutomationsForTrigger).not.toHaveBeenCalled()
+    expect(h.dispatchInboundToAiReply).not.toHaveBeenCalled()
+    expect(h.dispatchWebhookEvent).not.toHaveBeenCalled()
+  })
+
+  it('a message that never got stored is processed exactly once', async () => {
+    await processWebhook(inboundBody(), { replay: true })
+
+    expect(h.state.upsertCalls).toHaveLength(1)
+    expect(h.dispatchInboundToFlows).toHaveBeenCalledTimes(1)
+    expect(h.dispatchInboundToAiReply).toHaveBeenCalledTimes(1)
+    expect(h.dispatchWebhookEvent).toHaveBeenCalledTimes(1)
   })
 })
 

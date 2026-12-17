@@ -223,6 +223,16 @@ export default function ContactsPage() {
     fetchContacts();
   }, [fetchContacts]);
 
+  // Enlace desde la Ficha del inbox ("Editar"): /contacts?contact=<id> abre
+  // una sola vez la ficha completa de ese contacto.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('contact');
+    if (!id) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setDetailContactId(id);
+    setDetailOpen(true);
+  }, []);
+
   function openAddForm() {
     setEditContact(null);
     setEditContactTags([]);

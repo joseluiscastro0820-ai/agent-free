@@ -25,6 +25,7 @@ import {
 } from "./message-media";
 import { InteractivePreview } from "@/components/interactive/interactive-preview";
 import { useTranslations } from "next-intl";
+import { metaErrorKey } from "@/lib/whatsapp/meta-errors";
 
 interface MessageBubbleProps {
   message: Message;
@@ -56,6 +57,30 @@ function StatusIcon({ status }: { status: Message["status"] }) {
     default:
       return null;
   }
+}
+
+/**
+ * Why an outbound message failed, from Meta's error code (migration 069 /
+ * delivery-status webhook). Renders nothing when we have no error data, so
+ * rows that failed without a recorded reason look exactly as before.
+ */
+function FailureReason({ message }: { message: Message }) {
+  const tErr = useTranslations("Inbox.metaErrors");
+  const code = message.error_code ?? null;
+  if (message.status !== "failed" || (code === null && !message.error_message)) {
+    return null;
+  }
+  const key = metaErrorKey(code) ?? "generic";
+  return (
+    <p
+      role="alert"
+      title={message.error_message ?? undefined}
+      className="mt-1 rounded bg-primary-foreground/15 px-1.5 py-1 text-[11px] leading-snug text-primary-foreground"
+    >
+      {tErr(key)}
+      {code !== null && <span className="opacity-70"> ({code})</span>}
+    </p>
+  );
 }
 
 function MessageContent({
@@ -259,6 +284,7 @@ export const MessageBubble = memo(function MessageBubble({
           isAgent={isAgent}
           onOpenMedia={onOpenMedia}
         />
+        {isAgent && <FailureReason message={message} />}
         <div
           className={cn(
             "mt-1 flex items-center gap-1",

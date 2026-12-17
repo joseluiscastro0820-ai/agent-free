@@ -54,6 +54,14 @@ describe("areMessageRowPropsEqual", () => {
     expect(areMessageRowPropsEqual(base(), base({ isMatch: true }))).toBe(false)
   })
 
+  it("is false when a failed message gets its Meta error code (realtime UPDATE => new ref)", () => {
+    const failed = { id: "m1", status: "failed" } as unknown as Message
+    const withReason = { ...failed, error_code: 131047 } as unknown as Message
+    expect(
+      areMessageRowPropsEqual(base({ message: failed }), base({ message: withReason })),
+    ).toBe(false)
+  })
+
   it("is false when the message gets a new reference", () => {
     expect(
       areMessageRowPropsEqual(base(), base({ message: { id: "m1" } as unknown as Message })),

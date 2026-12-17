@@ -200,6 +200,7 @@ export async function dispatchInboundToAiReply(
       mode: 'auto_reply',
       knowledge,
       hasTools: tools.length > 0,
+      now: new Date(),
     })
 
     const { text, handoff: modelHandoff, usage } = await generateReplyWithRetry({

@@ -469,7 +469,17 @@
       "scheduleCalendarWarning": "The appointment was saved, but the Google Calendar event could not be created.",
       "schedulePastError": "Pick a future date and time.",
       "scheduleDefaultTitle": "Appointment",
-      "scheduleLoadFailed": "Could not load the appointments"
+      "scheduleLoadFailed": "Could not load the appointments",
+      "fichaTitle": "Profile",
+      "fichaEdit": "Edit",
+      "fichaLoading": "Loading profile...",
+      "fichaEmpty": "No profile data yet",
+      "fichaLoadFailed": "Could not load the profile",
+      "fichaRetry": "Retry",
+      "noteLegend": "Only your team sees this; the customer never does",
+      "noteAutosave": "Your draft is saved as you type",
+      "noteSaveFailed": "Could not save the note",
+      "addNote": "Add note"
     },
     "aiBanner": {
       "pausedTitle": "AI assistant is paused here",
@@ -497,6 +507,33 @@
       "contact": "Contact",
       "interactive": "Button reply",
       "unsupported": "Unsupported message"
+    },
+    "metaErrors": {
+      "outsideWindow": "More than 24 h since the customer last wrote. Send a template.",
+      "notDeliverable": "Not delivered: the number is not on WhatsApp or has not accepted the terms.",
+      "spamLimit": "Sending limit on this number due to blocks or reports. Check the number quality.",
+      "marketingLimit": "WhatsApp did not deliver the marketing message to protect the customer. Wait 24 h.",
+      "optedOut": "The customer opted out of marketing messages.",
+      "rateLimit": "Sending limit reached. Try again in a few minutes.",
+      "pairRateLimit": "Too many messages in a row to this customer. Wait a moment.",
+      "templateMissing": "The template does not exist in that language or is not approved.",
+      "templateParams": "The template variables do not match or are badly formatted.",
+      "templateTooLong": "The translated template text is too long.",
+      "templatePolicy": "The template content violates a WhatsApp policy.",
+      "templatePaused": "Template paused for low quality. Edit it and wait for approval.",
+      "templateDisabled": "Template disabled after repeated pauses. Create a new one.",
+      "tokenInvalid": "The WhatsApp token expired or is invalid. Reconnect it in Settings.",
+      "noPermission": "A permission is missing on the WhatsApp Business account.",
+      "accountRestricted": "The WhatsApp Business account is restricted for a policy violation.",
+      "invalidParam": "Meta rejected a field of the message (invalid parameter).",
+      "temporary": "Meta had a temporary failure. Try again.",
+      "billing": "Problem with the WhatsApp Business payment method.",
+      "unsupportedType": "Unsupported message type.",
+      "mediaUpload": "The file could not be uploaded (unsupported type).",
+      "senderNumber": "The sending number is not registered or has no approved display name.",
+      "maintenance": "The WhatsApp Business account is in maintenance mode.",
+      "sameNumber": "Sender and recipient are the same number.",
+      "generic": "WhatsApp could not deliver this message."
     }
   },
   "Contacts": {

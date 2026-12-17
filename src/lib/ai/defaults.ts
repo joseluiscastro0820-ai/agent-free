@@ -1,3 +1,5 @@
+import { DEFAULT_TIMEZONE as APPOINTMENT_TIMEZONE } from '@/lib/time/business-hours'
+import { formatInZone, weekdayInZone } from '@/lib/time/zoned'
 import type { AiProvider } from './types'
 
 // ============================================================
@@ -60,8 +62,12 @@ export function buildSystemPrompt(args: {
   /** True when a tool catalog (tags / contact fields) was offered this
    *  call, so the model knows to actually use it. */
   hasTools?: boolean
+  /** "Now", for the current-date line that schedule_appointment needs to
+   *  resolve "mañana"/"el viernes". Defaults to the real clock. */
+  now?: Date
 }): string {
   const { userPrompt, mode, knowledge, hasTools } = args
+  const now = args.now ?? new Date()
   const parts: string[] = [
     'You are a customer-messaging assistant for a business that uses a WhatsApp CRM. ' +
       'You are shown the recent WhatsApp conversation between the business (assistant) and a customer (user). ' +
@@ -90,6 +96,9 @@ export function buildSystemPrompt(args: {
     )
     parts.push(
       'You also have check_product, to look up a product in this business’s own catalog by name or category — use it before quoting a price or telling a customer something is in stock, instead of relying on anything said earlier in the conversation or guessing. It only returns this business’s own real, active products; if nothing matches, say so rather than inventing one.',
+    )
+    parts.push(
+      `You also have schedule_appointment and cancel_appointment, to book or cancel an appointment for this customer on this conversation. Call schedule_appointment only once the customer has clearly agreed to a specific day AND time; if either is missing, ask first and never guess. Times are the business's local time in ${APPOINTMENT_TIMEZONE}. The current local date and time is ${formatInZone(now, APPOINTMENT_TIMEZONE)} (${weekdayInZone(now, APPOINTMENT_TIMEZONE)}) — use it to resolve words like "mañana" or "el viernes", and never book a past time. These tools only book/cancel a slot for the team: they do not touch orders or payments, and after using one, tell the customer exactly the day and time that was booked or cancelled.`,
     )
   }
 

@@ -7,6 +7,15 @@
  */
 const PREFIX = 'agentfree:draft:'
 
+/**
+ * Draft id for a contact's unsent private note (inbox contact panel). Same
+ * store as the message drafts, namespaced so a note never collides with a
+ * conversation id.
+ */
+export function noteDraftKey(contactId: string): string {
+  return `note:${contactId}`
+}
+
 type DraftStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 function defaultStorage(): DraftStorage | null {

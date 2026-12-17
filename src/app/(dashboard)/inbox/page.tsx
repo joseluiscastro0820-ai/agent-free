@@ -745,6 +745,7 @@ function InboxPageInner() {
             </SheetHeader>
             <ContactSidebar
               contact={activeContact}
+              refreshKey={activeConversation?.last_message_at ?? null}
               conversationId={activeConversation?.id}
               adReferral={activeConversation?.ad_referral ?? null}
               className="w-full border-l-0"
@@ -756,6 +757,7 @@ function InboxPageInner() {
           <div className="hidden lg:block lg:overflow-hidden lg:rounded-xl lg:border lg:border-border">
             <ContactSidebar
               contact={activeContact}
+              refreshKey={activeConversation?.last_message_at ?? null}
               conversationId={activeConversation?.id}
               adReferral={activeConversation?.ad_referral ?? null}
               className="lg:border-l-0"

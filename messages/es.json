@@ -469,7 +469,17 @@
       "scheduleCalendarWarning": "La cita se guardó, pero no se pudo crear el evento en Google Calendar.",
       "schedulePastError": "Elige una fecha y hora futuras.",
       "scheduleDefaultTitle": "Cita",
-      "scheduleLoadFailed": "No se pudieron cargar las citas"
+      "scheduleLoadFailed": "No se pudieron cargar las citas",
+      "fichaTitle": "Ficha",
+      "fichaEdit": "Editar",
+      "fichaLoading": "Cargando ficha...",
+      "fichaEmpty": "Aún no hay datos en la ficha",
+      "fichaLoadFailed": "No se pudo cargar la ficha",
+      "fichaRetry": "Reintentar",
+      "noteLegend": "Solo la ve tu equipo; el cliente nunca",
+      "noteAutosave": "El borrador se guarda solo mientras escribes",
+      "noteSaveFailed": "No se pudo guardar la nota",
+      "addNote": "Agregar nota"
     },
     "aiBanner": {
       "pausedTitle": "El asistente de IA está pausado aquí",
@@ -497,6 +507,33 @@
       "contact": "Contacto",
       "interactive": "Respuesta de botón",
       "unsupported": "Mensaje no compatible"
+    },
+    "metaErrors": {
+      "outsideWindow": "Pasaron más de 24 h desde el último mensaje del cliente. Envía una plantilla.",
+      "notDeliverable": "No se pudo entregar: el número no tiene WhatsApp o no aceptó los términos.",
+      "spamLimit": "Límite de envío del número por bloqueos o reportes. Revisa la calidad del número.",
+      "marketingLimit": "WhatsApp no entregó el mensaje de marketing para proteger al cliente. Espera 24 h.",
+      "optedOut": "El cliente dejó de recibir mensajes de marketing.",
+      "rateLimit": "Límite de envíos alcanzado. Intenta de nuevo en unos minutos.",
+      "pairRateLimit": "Demasiados mensajes seguidos a este cliente. Espera un momento.",
+      "templateMissing": "La plantilla no existe en ese idioma o no está aprobada.",
+      "templateParams": "Las variables de la plantilla no coinciden o tienen un formato incorrecto.",
+      "templateTooLong": "El texto de la plantilla traducida es demasiado largo.",
+      "templatePolicy": "El contenido de la plantilla incumple una política de WhatsApp.",
+      "templatePaused": "Plantilla pausada por baja calidad. Edítala y espera su aprobación.",
+      "templateDisabled": "Plantilla desactivada por pausas repetidas. Crea una nueva.",
+      "tokenInvalid": "El token de WhatsApp venció o no es válido. Reconéctalo en Ajustes.",
+      "noPermission": "Falta un permiso en la cuenta de WhatsApp Business.",
+      "accountRestricted": "La cuenta de WhatsApp Business está restringida por política.",
+      "invalidParam": "Meta rechazó un dato del mensaje (parámetro no válido).",
+      "temporary": "Meta tuvo un fallo temporal. Intenta de nuevo.",
+      "billing": "Problema con el método de pago de WhatsApp Business.",
+      "unsupportedType": "Tipo de mensaje no admitido.",
+      "mediaUpload": "No se pudo subir el archivo (tipo no admitido).",
+      "senderNumber": "El número de envío no está registrado o no tiene nombre aprobado.",
+      "maintenance": "La cuenta de WhatsApp Business está en mantenimiento.",
+      "sameNumber": "El remitente y el destinatario son el mismo número.",
+      "generic": "WhatsApp no pudo entregar este mensaje."
     }
   },
   "Contacts": {

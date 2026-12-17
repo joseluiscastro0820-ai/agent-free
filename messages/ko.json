@@ -455,7 +455,17 @@
       "scheduleCalendarWarning": "약속은 저장되었지만 Google 캘린더 일정은 만들지 못했습니다.",
       "schedulePastError": "미래의 날짜와 시간을 선택하세요.",
       "scheduleDefaultTitle": "약속",
-      "scheduleLoadFailed": "약속을 불러오지 못했습니다"
+      "scheduleLoadFailed": "약속을 불러오지 못했습니다",
+      "fichaTitle": "고객 정보",
+      "fichaEdit": "편집",
+      "fichaLoading": "고객 정보를 불러오는 중...",
+      "fichaEmpty": "아직 입력된 정보가 없습니다",
+      "fichaLoadFailed": "고객 정보를 불러오지 못했습니다",
+      "fichaRetry": "다시 시도",
+      "noteLegend": "팀원에게만 보이며 고객에게는 절대 보이지 않습니다",
+      "noteAutosave": "입력하는 동안 초안이 자동 저장됩니다",
+      "noteSaveFailed": "메모를 저장하지 못했습니다",
+      "addNote": "메모 추가"
     },
     "aiBanner": {
       "pausedTitle": "이 대화에서 AI 어시스턴트가 일시 중지됨",
@@ -483,6 +493,33 @@
       "contact": "연락처",
       "interactive": "버튼 응답",
       "unsupported": "지원되지 않는 메시지"
+    },
+    "metaErrors": {
+      "outsideWindow": "고객의 마지막 메시지 이후 24시간이 지났습니다. 템플릿을 보내세요.",
+      "notDeliverable": "전달 실패: WhatsApp 번호가 아니거나 약관에 동의하지 않았습니다.",
+      "spamLimit": "차단 또는 신고로 이 번호의 발송이 제한되었습니다. 번호 품질을 확인하세요.",
+      "marketingLimit": "고객 보호를 위해 WhatsApp가 마케팅 메시지를 전달하지 않았습니다. 24시간 후 다시 시도하세요.",
+      "optedOut": "고객이 마케팅 메시지 수신을 거부했습니다.",
+      "rateLimit": "발송 한도에 도달했습니다. 몇 분 후 다시 시도하세요.",
+      "pairRateLimit": "이 고객에게 짧은 시간에 너무 많이 보냈습니다. 잠시 기다리세요.",
+      "templateMissing": "해당 언어의 템플릿이 없거나 승인되지 않았습니다.",
+      "templateParams": "템플릿 변수가 일치하지 않거나 형식이 올바르지 않습니다.",
+      "templateTooLong": "번역된 템플릿 텍스트가 너무 깁니다.",
+      "templatePolicy": "템플릿 내용이 WhatsApp 정책을 위반합니다.",
+      "templatePaused": "품질 저하로 템플릿이 일시 중지되었습니다. 수정 후 승인을 기다리세요.",
+      "templateDisabled": "반복된 일시 중지로 템플릿이 비활성화되었습니다. 새로 만드세요.",
+      "tokenInvalid": "WhatsApp 토큰이 만료되었거나 유효하지 않습니다. 설정에서 다시 연결하세요.",
+      "noPermission": "WhatsApp Business 계정에 권한이 없습니다.",
+      "accountRestricted": "정책 위반으로 WhatsApp Business 계정이 제한되었습니다.",
+      "invalidParam": "Meta가 메시지의 일부 값을 거부했습니다(잘못된 매개변수).",
+      "temporary": "Meta에 일시적인 오류가 있었습니다. 다시 시도하세요.",
+      "billing": "WhatsApp Business 결제 수단에 문제가 있습니다.",
+      "unsupportedType": "지원되지 않는 메시지 유형입니다.",
+      "mediaUpload": "파일을 업로드하지 못했습니다(지원되지 않는 형식).",
+      "senderNumber": "발신 번호가 등록되지 않았거나 승인된 표시 이름이 없습니다.",
+      "maintenance": "WhatsApp Business 계정이 점검 중입니다.",
+      "sameNumber": "발신자와 수신자가 같은 번호입니다.",
+      "generic": "WhatsApp이 이 메시지를 전달하지 못했습니다."
     }
   },
   "Contacts": {

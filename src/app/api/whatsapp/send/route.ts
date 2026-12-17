@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { reportMetaTokenFailure } from '@/lib/whatsapp/token-health.server'
 import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import {
   checkRateLimit,
@@ -190,8 +191,13 @@ export async function POST(request: Request) {
       })
     } catch (err) {
       if (err instanceof SendMessageError) {
+        // Expired/invalid token (Meta 190): flag the account + notify once.
+        if (err.code === 'meta_error') await reportMetaTokenFailure(accountId, err)
+        // `code` is the stable machine code (e.g. 'outside_24h_window',
+        // 409) the inbox maps to a translated message; `error` stays the
+        // human-readable text every existing caller already reads.
         return NextResponse.json(
-          { error: err.message },
+          { error: err.message, code: err.code },
           { status: err.status }
         )
       }
