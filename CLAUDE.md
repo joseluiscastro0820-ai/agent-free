@@ -12,7 +12,7 @@ CRM para WhatsApp Business: bandeja de entrada de conversaciones, pipelines de n
 - next-intl para i18n (`messages/es.json`, `en.json`, `ko.json`).
 - Vitest para pruebas, ESLint + Prettier para formato/análisis.
 - Capacitor (`@capacitor/android`) — la app también empaqueta una versión Android (ver carpeta `android/`).
-- Despliegue en Vercel (proyecto `wacrm`, dominio de producción `agentfree.vercel.app`), con deploy automático al hacer push a `main` en GitHub (`joseluiscastro0820-ai/wacrm`).
+- Despliegue en Vercel (proyecto `agent-free`, dominio de producción `agentfree.vercel.app`), con deploy automático al hacer push a `main` en GitHub (`joseluiscastro0820-ai/agent-free`). Renombrado desde `wacrm` (2026-12-17): el repo upstream `ArnasDon/wacrm`, los alias antiguos de Vercel (`wacrm-innovap-app.vercel.app` = callback del webhook de Meta) y los nombres internos funcionales (prefijo de API key `wacrm_live_`, cabecera `X-Wacrm-Signature`, claves de localStorage `wacrm:*`/`wacrm-locale`) NO se renombran a propósito.
 
 ## Arquitectura
 - `src/app/` — rutas de Next.js (App Router).
