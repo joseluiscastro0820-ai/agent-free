@@ -3,7 +3,7 @@
 Registro breve de decisiones, estado y pendientes reales. No copiar conversaciones completas; mantener solo lo vigente.
 
 ## Estado actual (2026-11-19)
-- Compositor del Inbox (`src/components/inbox/message-composer.tsx`) rediseñado: la barra de texto ahora ocupa fila completa, los iconos de adjuntar/+ pasaron a una fila propia debajo, y se quitó el texto de ayuda ("Abre + y elige...") que estorbaba en móvil. Commit `28e3499` en `main`, desplegado a producción en Vercel (dominio `wacrm-two-swart.vercel.app`).
+- Compositor del Inbox (`src/components/inbox/message-composer.tsx`) rediseñado: la barra de texto ahora ocupa fila completa, los iconos de adjuntar/+ pasaron a una fila propia debajo, y se quitó el texto de ayuda ("Abre + y elige...") que estorbaba en móvil. Commit `28e3499` en `main`, desplegado a producción en Vercel (dominio `agentfree.vercel.app`).
 - Se entregó un tutorial en PDF (Pipelines, Plantillas, Automatizaciones) generado con una cuenta de demostración ("Panadería La Espiga"), sin tocar datos reales.
 - Se instaló el `CLAUDE.md` global de Innova App Studio en `~/.claude/CLAUDE.md` y se actualizó el `CLAUDE.md` local de este repo siguiendo la plantilla del Innova Dev Kit.
 
@@ -118,7 +118,7 @@ producción):** `NEXT_PUBLIC_SITE_URL` no estaba configurada en las
 variables de entorno de producción de Vercel (solo existía en el
 `.env.local` local) — sin ella, el link que arma `send_catalog` habría
 salido vacío en producción. Con tu autorización explícita, la agregué en
-Vercel (`https://wacrm-two-swart.vercel.app`, producción + preview). Solo
+Vercel (`https://agentfree.vercel.app`, producción + preview). Solo
 tendrá efecto en el próximo deploy.
 
 **Verificación realizada:**

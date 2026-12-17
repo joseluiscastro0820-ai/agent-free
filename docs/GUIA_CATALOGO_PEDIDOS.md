@@ -45,7 +45,7 @@
 ## 2. El catálogo virtual
 
 - Cada negocio tiene una página pública de solo lectura:
-  `https://wacrm-two-swart.vercel.app/catalog/<ID de la cuenta>`
+  `https://agentfree.vercel.app/catalog/<ID de la cuenta>`
 - Muestra foto, nombre, categoría, descripción, precio y disponibilidad
   de cada producto activo — **nunca** la cantidad exacta de stock (solo
   una etiqueta: disponible / stock bajo / agotado / por pedido).
